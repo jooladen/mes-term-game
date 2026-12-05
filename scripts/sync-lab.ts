@@ -25,9 +25,53 @@ const BRIDGE = `<script>
     card.style.outline = "4px solid #f59e0b";
     card.style.outlineOffset = "4px";
     setTimeout(() => { card.style.outline = ""; card.style.outlineOffset = ""; }, HIGHLIGHT_MS);
+    /* 실습장은 load 뒤에도 화면을 더 그려 페이지가 길어진다 → 휴대폰에서 스크롤이 덜 감 (폭 390 실측). 자리 잡은 뒤 한 번 더 맞춘다 */
+    setTimeout(() => card.scrollIntoView({ block: "center", behavior: "smooth" }), SETTLE_MS);
   };
+  const SETTLE_MS = 700;
   window.addEventListener("hashchange", go);
   window.addEventListener("load", go);
+
+  /* 영문판 게임에서 연 실습장(?lang=en)만 — 영어 안내 띠 + 번역 금지 표시 (Design lab-entry 3장). 한국어판은 그대로 */
+  if (new URLSearchParams(location.search).get("lang") !== "en") return;
+  const HANGUL = /[\\uAC00-\\uD7A3]/;
+  /* 한글이 하나도 없는 글(테이블·칼럼·SQL·숫자·Y/N)과 pre·code는 브라우저 번역이 바꾸지 못하게 */
+  const protect = () => {
+    document.querySelectorAll("pre, code").forEach((node) => node.setAttribute("translate", "no"));
+    document.querySelectorAll("body *:not(script):not(style)").forEach((node) => {
+      const text = node.textContent || "";
+      if (text.trim() && !HANGUL.test(text) && !node.hasAttribute("translate")) node.setAttribute("translate", "no");
+    });
+  };
+  let queued = false;
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; protect(); });
+  };
+  const notice = () => {
+    const bar = document.createElement("div");
+    bar.setAttribute("translate", "no");
+    bar.setAttribute("role", "note");
+    bar.style.cssText = "position:sticky;top:0;z-index:9999;display:flex;gap:12px;align-items:center;padding:10px 14px;background:#4f46e5;color:#fff;font:600 14px/1.4 system-ui,sans-serif";
+    const text = document.createElement("span");
+    text.style.flex = "1";
+    text.textContent = "This lab is in Korean — use your browser's Translate (Chrome: right-click → Translate to English). Table/column names stay as they are.";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Got it";
+    close.style.cssText = "border:0;border-radius:8px;padding:6px 12px;background:#fff;color:#312e81;font:700 13px system-ui,sans-serif;cursor:pointer";
+    close.addEventListener("click", () => bar.remove());
+    bar.append(text, close);
+    document.body.prepend(bar);
+  };
+  const start = () => {
+    notice();
+    protect();
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();
 </script>
 `;

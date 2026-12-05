@@ -1,4 +1,5 @@
 import { buildAuthoredQuestion } from "./core/authored";
+import { labEntry } from "./core/lab-link";
 import { MAX_NODE_QUESTIONS, buildNodeQuestions } from "./core/node-questions";
 import { pickDistinct } from "./core/rng";
 import type { MapData, NodePromptTemplates, Question, Rng } from "./core/types";
@@ -230,6 +231,7 @@ export class MapMode {
       banner: this.pendingBanner,
       move: this.pendingMove,
       legendOpen: this.storage.get(STORAGE_KEYS.legendSeen) === null,
+      labUrl: labEntry(this.loaded.pack.lab, this.loaded.pack.lang) ?? null,
     };
     this.pendingBanner = null;
     this.pendingMove = null;

@@ -15,6 +15,7 @@ const ROWS: readonly { mark: string | MessageKey; text: MessageKey; markClass: s
   { mark: "map.base", text: "legend.base", markClass: "text-slate-500 dark:text-slate-400" },
   { mark: "map.anyOrder", text: "legend.anyOrder", markClass: "rounded bg-emerald-500 px-1 text-white" },
   { mark: "legend.roundMark", text: "legend.round", markClass: "" },
+  { mark: "🧪", text: "legend.lab", markClass: "" },
 ];
 
 const isKey = (mark: string): mark is MessageKey => /^[a-z]+\.[a-zA-Z]+$/.test(mark);
@@ -37,9 +38,24 @@ export function legendBox(onClose: () => void): HTMLElement {
   return box;
 }
 
+/** 머리줄 작은 버튼 모양 — 🧪·? 같은 크기 */
+const HEAD_BUTTON = "flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-sm font-black hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700";
+
+/** 🧪 실습장 — 새 탭으로 (Design lab-entry 2장) */
+export function labButton(url: string): HTMLElement {
+  const link = el("a", HEAD_BUTTON, "🧪");
+  link.setAttribute("href", url);
+  link.setAttribute("target", "_blank");
+  link.setAttribute("rel", "noopener");
+  link.setAttribute("aria-label", t("map.lab"));
+  link.title = t("map.lab");
+  link.dataset.lab = "true";
+  return link;
+}
+
 /** "?" 버튼 + 범례 자리 — open이면 처음부터 열린 채로 */
 export function legendToggle(slot: HTMLElement, open: boolean): HTMLElement {
-  const toggle = button("?", () => show(!slot.hasChildNodes()), "h-8 w-8 rounded-lg bg-slate-100 text-sm font-black hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700");
+  const toggle = button("?", () => show(!slot.hasChildNodes()), HEAD_BUTTON);
   toggle.setAttribute("aria-label", t("map.legend"));
   toggle.title = t("map.legend");
   function show(next: boolean): void {

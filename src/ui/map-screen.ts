@@ -3,7 +3,7 @@ import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
-import { legendToggle } from "./map-legend";
+import { labButton, legendToggle } from "./map-legend";
 import { erpSendMark } from "./question-card";
 
 // 공장 지도 첫 화면 (Design factory-map 1·4장) — 지도 한 장 + "▶ 다음 칸" 버튼 하나
@@ -34,6 +34,8 @@ export type MapView = {
   move: TokenMove | null;
   /** 처음 지도에 왔으면 범례를 열어 둔다 (Design map-legend 3장) */
   legendOpen: boolean;
+  /** 실습장 주소 (영문 팩이면 ?lang=en) — 없으면 🧪 버튼 없음 (Design lab-entry 2장) */
+  labUrl: string | null;
 };
 
 export type MapHandlers = {
@@ -252,6 +254,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
         el("p", "text-xs font-bold text-slate-500 dark:text-slate-400", `${t("map.title")} · ${view.lapTitle}`),
       ]),
       el("div", "flex shrink-0 items-center gap-1.5", "", [
+        ...(view.labUrl ? [labButton(view.labUrl)] : []),
         legendToggle(legendSlot, view.legendOpen),
         button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
       ]),

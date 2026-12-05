@@ -1,3 +1,4 @@
+import { labEntry } from "./core/lab-link";
 import type { MapMode, RoundSpec } from "./map-mode";
 import type { PackSession } from "./pack-session";
 import type { Card } from "./play-content";
@@ -35,7 +36,8 @@ export type OverlayContext = {
 export function activeCards(context: OverlayContext): { cards: ReadonlyMap<string, Card>; categories: readonly Category[]; lab: string | undefined } {
   const pack = context.mapMode && (context.phase === "map" || context.round.kind !== "stage") ? context.mapMode.loaded.pack : context.session.content.pack;
   const cards = context.mapMode && pack === context.mapMode.loaded.pack ? context.mapMode.cards : context.session.content.cards;
-  return { cards, categories: pack.categories, lab: pack.lab };
+  // 영문 팩이면 "?lang=en" — 실습장에 영어 안내 띠 (Design lab-entry 1장)
+  return { cards, categories: pack.categories, lab: labEntry(pack.lab, pack.lang) };
 }
 
 /** 오버레이 화면들이 쓰는 데이터와 동작을 한곳에서 묶는다 (app.ts 300줄 기준으로 분리) */
