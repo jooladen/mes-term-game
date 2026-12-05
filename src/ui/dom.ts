@@ -103,6 +103,11 @@ export function hintNote(note: string): HTMLElement[] {
     : [];
 }
 
+/** 끝 한 박자 — 패널 없이 가운데 큰 글 (뒤의 꽃가루가 보이게, Design round-feedback 2장) */
+export function beatScreen(text: string): HTMLElement {
+  return el("p", "panel-pop pointer-events-none px-4 text-center text-3xl font-black leading-snug text-white drop-shadow-lg sm:text-4xl", text);
+}
+
 export function pauseScreen(onResume: () => void): HTMLElement {
   return panel([el("h2", "text-2xl font-extrabold text-center", t("pause.title")), button(t("pause.resume"), onResume)]);
 }
@@ -119,6 +124,8 @@ export type EndSummary = {
   accuracyPercent: number;
   /** 지도의 칸이면 최고 점수 줄 대신 보여 줄 문장 (예: "받은 별 ★★☆") */
   note?: string;
+  /** 판 이름 — 클리어 제목 "S3 불출 클리어!" (Design round-feedback 3장) */
+  title?: string;
 };
 
 export type EndHandlers = {
@@ -147,7 +154,7 @@ export function endScreen(summary: EndSummary, handlers: EndHandlers, titleLabel
   const scoreLine = el("p", "mt-3 text-xl font-bold tabular-nums");
   countUp(scoreLine, (value) => t("end.score", { score: value }), summary.score);
   const root = panel([
-    el("h2", "text-3xl font-extrabold pr-24", summary.cleared ? t("end.clear") : t("end.over")),
+    el("h2", "text-3xl font-extrabold pr-24", summary.cleared ? (summary.title ? t("end.clearNamed", { title: summary.title }) : t("end.clear")) : t("end.over")),
     scoreLine,
     el("p", "text-slate-600 dark:text-slate-400", t("end.accuracy", { accuracy: summary.accuracyPercent })),
     summary.note

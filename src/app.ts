@@ -1,18 +1,21 @@
+import { MAX_FRAME_MS, MUSIC_STATUSES, NO_REPEAT_COMMANDS, PERCENT, idleState, type AppOptions } from "./app-config";
+import { uiIntent, type UiIntent } from "./app-input";
 import { overlayDeps, type AppActions } from "./app-overlay";
 import { SoundEngine } from "./audio/sound-engine";
-import type { LoadedPack } from "./content-loader/load-pack";
 import { MIN_VIEWPORT } from "./core/constants";
 import { deriveEvents } from "./core/events";
 import { applyCommand, createGame, tick, type GameContext } from "./core/game-state";
 import { classicFall } from "./core/modes/classic-fall";
 import type { GameMode } from "./core/modes/game-mode";
-import type { Command, GameState, Language, Question, Theme } from "./core/types";
+import type { Command, GameState, Question, Theme } from "./core/types";
+import { EndBeat } from "./end-beat";
 import { createEndSummary } from "./end-summary";
+import { remainingQuestions, roundOver } from "./core/progress";
 import { MapMode, nodeTemplates, type RoundSpec } from "./map-mode";
 import { PackSession } from "./pack-session";
 import { keyToAction, type UiAction } from "./platform/input";
 import { switchLanguage } from "./platform/language";
-import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
+import { STORAGE_KEYS } from "./platform/storage";
 import { createAttract, updateAttract, type AttractBlock } from "./render/attract";
 import { CanvasRenderer } from "./render/canvas-renderer";
 import { CONFETTI_COUNT, REDUCED_MOTION_SCALE, applyEvent, confetti, createEffects, updateEffects, type Effects } from "./render/effects";
@@ -24,27 +27,7 @@ import { badgeLabels, promptTemplates, t } from "./ui/i18n";
 import { buildOverlay, viewKeyFor, type Phase } from "./ui/overlay-views";
 import { applyTheme, loadTheme, toggleTheme } from "./ui/theme";
 
-/** 탭 복귀 등으로 프레임 간격이 크게 벌어져도 블록이 순간이동하지 않게 자른다 */
-const MAX_FRAME_MS = 100;
-/** 키를 누르고 있을 때 착지·카드 명령이 연달아 들어가지 않게 반복 입력을 막는다 */
-const NO_REPEAT_COMMANDS: ReadonlySet<Command["type"]> = new Set(["drop", "choose", "openCard"]);
-/** 배경음악이 흐르는 상태 — 일시정지·카드·종료에서는 멈춘다 */
-const MUSIC_STATUSES: ReadonlySet<GameState["status"]> = new Set(["countdown", "falling", "resolving"]);
-const PERCENT = 100;
-
-function idleState(): GameState {
-  return { ...createGame([], Math.random), status: "stageClear" };
-}
-
-export type AppOptions = {
-  packs: LoadedPack[];
-  storage: StoragePort;
-  canvas: HTMLCanvasElement;
-  overlay: HTMLElement;
-  mode?: GameMode;
-  /** 지금 화면 언어 — HUD 버튼은 반대 언어로 바꾼다 */
-  language?: Language;
-};
+export type { AppOptions } from "./app-config";
 
 /** 화면 흐름: 공장 지도 → 칸 플레이 → 결과 → 지도 (연습장: 팩·판 고르기 → 플레이). 규칙은 core, 지도 진행은 MapMode */
 export class GameApp {
@@ -71,6 +54,7 @@ export class GameApp {
   private tooSmall = false;
   private currentView = "";
   private lastFrame = 0;
+  private readonly beat = new EndBeat();
 
   constructor(private readonly options: AppOptions) {
     const { storage, canvas } = options;
@@ -138,8 +122,23 @@ export class GameApp {
     const content = this.session.content;
     // 지도 판의 보기는 분류가 아니므로 칸 아이콘을 끈다 (연습장으로 돌아가면 applySelection이 되살린다)
     this.renderer.setChoiceIcons(spec.kind === "stage" ? content.icons : new Map());
-    this.hud.setStageTitle(spec.kind === "stage" ?`${content.pack.title} · ${content.stageTitle}` : `${t("map.title")} · ${this.mapMode?.roundTitle(spec) ?? ""}`);
+    this.hud.setStageTitle(spec.kind === "stage" ? `${content.pack.title} · ${this.roundName()}` : `${t("map.title")} · ${this.roundName()}`);
     return true;
+  }
+
+  /** 지금 판 이름 — 연습장 판 제목 · 칸 이름 · 사건 제목 · "🔁 복습" (HUD·끝 한 박자·결과 제목) */
+  private roundName(): string {
+    return this.round.kind === "stage" ? this.session.content.stageTitle : (this.mapMode?.roundTitle(this.round) ?? "");
+  }
+
+  /** 판이 끝나면 1초 동안 크게 알린 뒤 결과 창 — "화면이 죽는 느낌" 방지 (Design round-feedback 2장) */
+  private endBeat(now: number): void {
+    const cleared = this.state.status === "stageClear";
+    if (!this.beat.active) this.beat.start(cleared ? t("beat.clear", { title: this.roundName() }) : t("beat.over"), now);
+    else if (this.beat.done(now)) {
+      this.beat.clear();
+      this.finishGame();
+    }
   }
 
   /** 지도 또는 연습장 타이틀로 돌아간다 */
@@ -166,6 +165,7 @@ export class GameApp {
       this.celebrate = this.mapMode?.record(this.round, summary.accuracyPercent / PERCENT, summary.cleared) ?? false;
       Object.assign(summary, { newBest: false, note: this.mapMode?.resultNote(this.round, summary.accuracyPercent / PERCENT, summary.cleared) });
     }
+    summary.title = this.roundName();
     // 판 클리어는 이벤트로 꽃가루가 나오므로, 연습장 게임 오버 신기록일 때만 여기서 뿌린다
     if (isStage && summary.newBest && !summary.cleared) {
       this.effects = confetti(this.effects, Math.round(CONFETTI_COUNT * this.motionScale), Math.random);
@@ -198,34 +198,32 @@ export class GameApp {
     playSound: (kind) => this.sound.play(kind === "token" ? { type: "spawn" } : { type: "comboMilestone", combo: 5 }),
   };
 
-  /** 화면별 키: 지도 Enter = 다음 칸 / 연습장 ← → 팩, 1~4 판 / 결과 Esc = 돌아가기 */
+  /** 화면별 키 — 할 일은 `uiIntent`(순수)가 고르고 여기서는 실행만 (Design round-feedback 4장) */
   private handleUi(action: UiAction): void {
-    const paused = this.state.status === "paused";
-    switch (this.phase) {
-      case "ended":
-        if (this.reviewCardId) this.reviewCardId = null;
-        else if (action === "start") this.actions.retry();
-        else if (action === "escape") this.actions.leaveEnd();
-        return;
-      case "map":
-        if (this.dexCardId) this.dexCardId = null;
-        else if (this.dexOpen) this.dexOpen = action === "escape" ? false : this.dexOpen;
-        else if (action === "start") this.actions.startNext();
-        return;
-      case "start":
-        if (action === "start") this.startRound({ kind: "stage" });
-        else if (action === "escape" && this.mapMode) this.goHome("map");
-        return;
-      case "playing":
-        if (action === "start" && this.state.pause?.reason === "card") this.send({ type: "closeCard" });
-        if (action === "escape" || action === "togglePause") this.send(paused ? { type: "resume" } : { type: "pause", reason: "user" });
-    }
+    const intent = uiIntent(action, {
+      phase: this.phase, reviewOpen: this.reviewCardId !== null, dexOpen: this.dexOpen, dexCardOpen: this.dexCardId !== null,
+      cardPause: this.state.pause?.reason === "card", hasMap: this.mapMode !== null,
+    });
+    if (intent) this.intents[intent]();
   }
+
+  private readonly intents: Record<UiIntent, () => void> = {
+    closeReview: () => (this.reviewCardId = null),
+    retry: () => this.actions.retry(),
+    leaveEnd: () => this.actions.leaveEnd(),
+    closeDexCard: () => (this.dexCardId = null),
+    closeDex: () => (this.dexOpen = false),
+    next: () => this.actions.startNext(),
+    startStage: () => this.startRound({ kind: "stage" }),
+    toMap: () => this.goHome("map"),
+    closeCard: () => this.send({ type: "closeCard" }),
+    togglePause: () => this.send(this.state.status === "paused" ? { type: "resume" } : { type: "pause", reason: "user" }),
+  };
 
   private syncView(): void {
     const view = viewKeyFor({
       tooSmall: this.tooSmall, phase: this.phase, reviewCardId: this.reviewCardId, state: this.state,
-      titleKey: this.session.titleKey, mapKey: this.mapMode?.viewKey ?? "", dexOpen: this.dexOpen, dexCardId: this.dexCardId,
+      titleKey: this.session.titleKey, mapKey: this.mapMode?.viewKey ?? "", dexOpen: this.dexOpen, dexCardId: this.dexCardId, beat: this.beat.text,
     });
     if (view === this.currentView) return;
     this.currentView = view;
@@ -271,7 +269,7 @@ export class GameApp {
     if (this.phase === "playing") {
       this.state = tick(this.state, dt, this.ctx);
       this.react();
-      if (this.state.status === "stageClear" || this.state.status === "gameOver") this.finishGame();
+      if (this.state.status === "stageClear" || this.state.status === "gameOver") this.endBeat(now);
     }
     const idle = this.phase === "start" || this.phase === "map";
     this.effects = updateEffects(this.effects, dt);
@@ -280,7 +278,7 @@ export class GameApp {
     this.renderer.render({ state: this.state, theme: this.theme, effects: this.effects, motionScale: this.motionScale, nowMs: now, ...(idle ? { attract: this.attract } : {}) });
     const { sfx, bgm } = this.sound.enabled;
     const best = this.round.kind === "stage" ? Math.max(this.session.readBest(), this.state.score) : this.state.score;
-    this.hud.update({ state: this.state, best, theme: this.theme, sfx, bgm, playing: this.phase === "playing" });
+    this.hud.update({ state: this.state, best, theme: this.theme, sfx, bgm, playing: this.phase === "playing", remaining: roundOver(this.state) ? 0 : remainingQuestions(this.state) });
     this.syncView();
     requestAnimationFrame((next) => this.frame(next));
   }

@@ -34,7 +34,12 @@ export type HudView = {
   bgm: boolean;
   /** 판 플레이 중인가 (⏸ 버튼 활성) */
   playing: boolean;
+  /** 이 판에 남은 문제 수 (Design round-feedback 1장) */
+  remaining: number;
 };
+
+/** 틀림·힌트로 카드가 다시 들어갈 때 남은 수 배지가 빨갛게 보이는 시간 */
+const REQUEUE_FLASH_MS = 600;
 
 function bindButton(id: string, labelKey: MessageKey, onClick: () => void): HTMLButtonElement {
   const button = requireElement<HTMLButtonElement>(id);
@@ -60,6 +65,9 @@ export class Hud {
   private readonly languageButton: HTMLButtonElement;
 
   private readonly stage = requireElement("hud-stage");
+  /** 게임판 왼쪽 위 "남은 n" 배지 */
+  private readonly left = requireElement("round-left");
+  private flashUntil = 0;
 
   constructor(stageTitle: string, handlers: HudHandlers, language: Language = "ko") {
     this.stage.textContent = stageTitle;
@@ -97,5 +105,22 @@ export class Hud {
     this.bgmButton.dataset.off = String(!view.bgm);
     this.sfxButton.setAttribute("aria-pressed", String(view.sfx));
     this.bgmButton.setAttribute("aria-pressed", String(view.bgm));
+    this.updateRemaining(view);
+  }
+
+  /**
+   * 판 중에만 "남은 n". 틀리거나 힌트를 보면 그 카드가 뒤로 다시 들어가 숫자가 줄지 않는다 —
+   * 그 순간 잠깐 빨갛게 해서 "다시 나온다"를 알려 준다 (Design round-feedback 5장 C2)
+   */
+  private updateRemaining(view: HudView): void {
+    const show = view.playing && view.remaining > 0;
+    this.left.classList.toggle("hidden", !show);
+    if (!show) return;
+    const now = performance.now();
+    const feedback = view.state.feedback;
+    const requeued = view.state.status === "resolving" && feedback !== null && (!feedback.correct || feedback.hinted);
+    if (requeued && now >= this.flashUntil) this.flashUntil = now + REQUEUE_FLASH_MS;
+    this.left.textContent = t("hud.left", { count: view.remaining });
+    this.left.classList.toggle("bg-red-500", now < this.flashUntil);
   }
 }

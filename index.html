@@ -50,6 +50,8 @@
       <div class="relative">
         <!-- 내부 좌표는 480×640 그대로, 보여 주는 크기만 폭에 맞춤. touch-manipulation = 두 번 탭 확대·지연 없음 -->
         <canvas id="game" class="block h-auto w-full aspect-[3/4] touch-manipulation rounded-xl shadow-lg"></canvas>
+        <!-- 판 중 남은 문제 수 — HUD가 좁은 휴대폰에서도 보이게 게임판 왼쪽 위 (Design round-feedback 1장) -->
+        <div id="round-left" class="pointer-events-none absolute left-2 top-2 hidden rounded-full bg-slate-900/75 px-2.5 py-0.5 text-xs font-bold text-white tabular-nums transition-colors"></div>
         <div id="overlay" class="absolute inset-0 hidden items-center justify-center p-2 sm:p-4 bg-slate-900/40 rounded-xl"></div>
       </div>
     </main>

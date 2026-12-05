@@ -3,7 +3,7 @@ import type { Category, GameState } from "../core/types";
 import type { Card } from "../play-content";
 import { buttonCardScreen } from "./button-card";
 import { dexScreen, type DexGroup } from "./dex-screen";
-import { cardScreen, endScreen, pauseScreen, tooSmallScreen, type EndHandlers, type EndSummary } from "./dom";
+import { beatScreen, cardScreen, endScreen, pauseScreen, tooSmallScreen, type EndHandlers, type EndSummary } from "./dom";
 import { t } from "./i18n";
 import { mapScreen, type MapHandlers, type MapView } from "./map-screen";
 import { questionCardScreen } from "./question-card";
@@ -23,12 +23,15 @@ export type ViewInput = {
   mapKey: string;
   dexOpen: boolean;
   dexCardId: string | null;
+  /** 판이 끝난 순간 1초 문구 (Design round-feedback 2장) */
+  beat?: string | null;
 };
 
 /** 지금 띄워야 할 오버레이 이름 — 바뀔 때만 DOM을 다시 만든다 (순수 함수) */
 export function viewKeyFor(input: ViewInput): string {
   const { tooSmall, phase, reviewCardId, state, titleKey } = input;
   if (tooSmall) return "tooSmall";
+  if (input.beat) return `beat:${input.beat}`;
   if (phase === "map") {
     if (input.dexCardId) return `dexcard:${input.dexCardId}`;
     return input.dexOpen ? "dex" : `map:${input.mapKey}`;
@@ -78,6 +81,8 @@ export function buildOverlay(view: string, deps: OverlayDeps): HTMLElement | nul
   switch (kind) {
     case "tooSmall":
       return tooSmallScreen(MIN_VIEWPORT.width, MIN_VIEWPORT.height);
+    case "beat":
+      return beatScreen(view.slice(separator + 1));
     case "map": {
       const mapView = deps.mapView();
       return mapView ? mapScreen(mapView, deps.mapHandlers) : null;
