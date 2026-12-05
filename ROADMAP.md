@@ -77,6 +77,15 @@
 - [x] 구현 → 검증 → 분석 100% → `docs/03-analysis/dev-core-pack.analysis.md`
 - [ ] (v0.5로 미룸) 사슬 순서 쌓기 "백지 테스트" 모드
 
+## v0.5 factory-map 공장 지도 — 통과 기준: 준이 첫 화면을 보고 "다 해봐야겠다"
+
+- [x] HANDOFF → `docs/HANDOFF.md`
+- [x] Plan → `docs/01-plan/features/factory-map.plan.md`
+- [x] Design → `docs/02-design/features/factory-map.design.md`
+- [ ] 준 Plan·Design 확인
+- [ ] 버튼 카드 초안 10개 (mes-plus2 14버튼 해부 기준) → 준 확정
+- [ ] 구현 → 브라우저 확인 → 분석 100%
+
 ## v0.3 여러 판 + 학습 보조 — 통과 기준: 3판까지 끊김 없이 진행
 
 - [ ] **MES3 용어로 1판 교체** (준이 용어 정리 후 전달) ← 준 우선순위 1
