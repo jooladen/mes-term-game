@@ -57,7 +57,7 @@
   "legend.send": "결과를 IS 거쳐 ERP로 보내는 버튼",
   "legend.stars": "받은 별 — 정답률 90%↑ ★★★ · 70%↑ ★★ · 클리어 ★",
   "legend.token": "이 오더(오더번호)가 지금 있는 칸",
-  "legend.base": "먼저 깔려 있어야 하는 기준정보 (품목·BOM·공정·설비·작업자)",
+  "legend.base": "MES에 깔린 기준정보 (품목·BOM·공정·설비·작업자). 이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름",
   "legend.anyOrder": "＋로 묶인 버튼은 아무 순서로 해도 된다",
   "legend.roundMark": "칸 하나",
   "legend.round": "문제 5~6개 한 판. 틀리면 그 문제가 다시 나온다",

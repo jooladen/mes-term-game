@@ -57,7 +57,7 @@
   "legend.send": "Sends results to ERP via IS",
   "legend.stars": "Stars earned — accuracy 90%+ ★★★ · 70%+ ★★ · clear ★",
   "legend.token": "The tile this order (order number) is at now",
-  "legend.base": "Master data that must exist first (item·BOM·routing·equipment·worker)",
+  "legend.base": "Master data in MES (item·BOM·routing·equipment·worker). Treated as received from ERP in this app — varies by company",
   "legend.anyOrder": "Buttons joined by ＋ can be done in any order",
   "legend.roundMark": "1 tile",
   "legend.round": "One round of 5–6 questions. Missed ones come back",

@@ -27,6 +27,28 @@ function pickDistractors(answer: string, preferred: readonly string[], fallback:
   return [...first, ...pickDistinct(rest, DISTRACTOR_COUNT - first.length, rng)];
 }
 
+/** 이름의 핵심 — 소문자, "앞 버튼: "·"S3 " 같은 머리를 뗀다 ("앞 버튼: S1 기준정보" → "기준정보") */
+function coreName(name: string): string {
+  return name.toLowerCase().replace(/^[^:]*:\s*/, "").replace(STAGE_PREFIX_LOWER, "").trim();
+}
+const STAGE_PREFIX_LOWER = /^s\d\s*/;
+
+/**
+ * 두 "누가" 이름이 함께 나오면 둘 다 맞아 보이는가 — 한쪽 핵심이 다른 쪽을 포함하면 그렇다 (Design master-data-source 2장).
+ * 예: "ERP" ⊂ "기준정보 (ERP에서 받음)", "앞 버튼: S1 기준정보" ⊂ "기준정보 (ERP에서 받음)"
+ */
+export function confusableGivers(a: string, b: string): boolean {
+  const left = coreName(a);
+  const right = coreName(b);
+  return left.includes(right) || right.includes(left);
+}
+
+/** "누가" 오답 — 표준 이름 중 헷갈리지 않는 것 먼저, 모자라면 다른 칸의 "앞 버튼: ○○"로 채운다 (문제가 사라지지 않게) */
+function giverDistractors(answer: string, givers: readonly string[], others: readonly ButtonCard[], previousPrefix: string, rng: Rng): string[] {
+  const clear = (name: string): boolean => !confusableGivers(answer, name);
+  return pickDistractors(answer, givers.filter(clear), others.map((other) => `${previousPrefix}${other.label}`).filter(clear), rng);
+}
+
 function makeQuestion(node: ButtonCard, kind: Question["kind"], prompt: string, answer: string, distractors: string[], rng: Rng): Question | null {
   if (distractors.length < DISTRACTOR_COUNT) return null;
   const choices = shuffle([answer, ...distractors], rng);
@@ -99,9 +121,9 @@ export function buildNodeQuestions(
   const built = [
     makeQuestion(node, "holds", fill(templates.holds, vars), node.holds, pickDistractors(node.holds, others.map((other) => other.holds), [], rng), rng),
     need ? makeQuestion(node, "needs", fill(templates.needs, vars), need.item, pickDistractors(need.item, pools.preferred, pools.fallback, rng), rng) : null,
-    // 보기 = 표준 이름 4개 중 정답이 아닌 것. 정답이 "앞 버튼: …"이면 표준 이름 3개가 오답
+    // 보기 = 표준 이름 중 정답이 아니고 헷갈리지 않는 것 (ERP ↔ 기준정보(ERP에서 받음) 같이 안 냄), 모자라면 "앞 버튼: ○○"
     giverNeed
-      ? makeQuestion(node, "giver", fill(templates.giver, { ...vars, item: shortItem(giverNeed.item) }), giverNeed.giver, pickDistractors(giverNeed.giver, givers, [], rng), rng)
+      ? makeQuestion(node, "giver", fill(templates.giver, { ...vars, item: shortItem(giverNeed.item) }), giverNeed.giver, giverDistractors(giverNeed.giver, givers, others, previousPrefix, rng), rng)
       : null,
     makeQuestion(node, "next", fill(templates.next, vars), node.next, pickDistractors(node.next, nextDistractors(node, others, allNodes), [], rng), rng),
   ];

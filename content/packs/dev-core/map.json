@@ -1,6 +1,6 @@
 {
   "givers": [
-    "기준정보 담당",
+    "기준정보 (ERP에서 받음)",
     "ERP",
     "IF 담당",
     "현장"
@@ -61,7 +61,8 @@
         },
         {
           "item": "품목 (FG_ITEM)",
-          "giver": "기준정보 담당"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         },
         {
           "item": "오더번호 AUFNR",
@@ -88,12 +89,13 @@
       "needs": [
         {
           "item": "ITEM·BOM·ROUTING (품목·부품·공정)",
-          "giver": "기준정보 담당"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         },
         {
           "item": "EQUIPMENT·WORKER 명부 (설비·작업자)",
-          "giver": "기준정보 담당",
-          "note": "이 앱은 시드로 넣음. 실무 담당은 회사마다 다름"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         }
       ],
       "next": "S3 불출(BOM) · 점검·배치(ROUTING·WORKER) · S4 착수(ROUTING)",
@@ -164,7 +166,8 @@
         },
         {
           "item": "BOM.QTY_PER",
-          "giver": "기준정보 담당"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         },
         {
           "item": "창고 자재 Lot (STOCK WH)",
@@ -191,7 +194,8 @@
       "needs": [
         {
           "item": "ROUTING.EQUIP_CD (설비 목록)",
-          "giver": "기준정보 담당"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         }
       ],
       "next": "S4 착수 조건 (준비 완료)",
@@ -210,7 +214,8 @@
       "needs": [
         {
           "item": "ROUTING·WORKER 명부",
-          "giver": "기준정보 담당"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         },
         {
           "item": "공정별 작업자 선택",
@@ -238,12 +243,13 @@
         },
         {
           "item": "PBT·비가동·PRI",
-          "giver": "기준정보 담당",
-          "note": "이 앱은 화면 입력 — 회사마다 다름"
+          "giver": "현장",
+          "note": "이 앱은 착수 화면에서 입력 — 회사마다 다름"
         },
         {
           "item": "첫 공정 설비 (ROUTING)",
-          "giver": "기준정보 담당"
+          "giver": "기준정보 (ERP에서 받음)",
+          "note": "이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름"
         }
       ],
       "next": "S5 OP10 실적 (START_QTY) · Lot 족보 · KPI",

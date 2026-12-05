@@ -1,6 +1,6 @@
 {
   "givers": [
-    "Master data owner",
+    "Master data (from ERP)",
     "ERP",
     "Interface owner",
     "Shop floor"
@@ -62,7 +62,8 @@
         },
         {
           "item": "Item (FG_ITEM)",
-          "giver": "Master data owner"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         },
         {
           "item": "Order number AUFNR",
@@ -89,12 +90,13 @@
       "needs": [
         {
           "item": "ITEM·BOM·ROUTING (item · parts · operations)",
-          "giver": "Master data owner"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         },
         {
           "item": "EQUIPMENT·WORKER list",
-          "giver": "Master data owner",
-          "note": "Seeded in this app. Who owns it varies by company"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         }
       ],
       "next": "S3 Material Issue (BOM) · Equip Check · Assign Workers (ROUTING · WORKER) · S4 Chaksu (ROUTING)",
@@ -165,7 +167,8 @@
         },
         {
           "item": "BOM.QTY_PER",
-          "giver": "Master data owner"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         },
         {
           "item": "Warehouse material lot (STOCK WH)",
@@ -192,7 +195,8 @@
       "needs": [
         {
           "item": "ROUTING.EQUIP_CD (equipment list)",
-          "giver": "Master data owner"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         }
       ],
       "next": "S4 Chaksu gate (prep done)",
@@ -211,7 +215,8 @@
       "needs": [
         {
           "item": "ROUTING·WORKER list",
-          "giver": "Master data owner"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         },
         {
           "item": "Worker picked per operation",
@@ -239,12 +244,13 @@
         },
         {
           "item": "PBT · downtime · PRI",
-          "giver": "Master data owner",
-          "note": "Typed on screen in this app — varies by company"
+          "giver": "Shop floor",
+          "note": "Typed on the start screen in this app — varies by company"
         },
         {
           "item": "First-operation equipment (ROUTING)",
-          "giver": "Master data owner"
+          "giver": "Master data (from ERP)",
+          "note": "Treated as received from ERP in this app — varies by company"
         }
       ],
       "next": "S5 OP10 Confirmation (START_QTY) · lot genealogy · KPI",

@@ -5,7 +5,7 @@ import { button, cardRow, el, hintNote, panel } from "./dom";
 import { t } from "./i18n";
 import { erpSendMark, flowDiagram, systemChip } from "./question-card";
 
-/** 필요한 것 목록 — "BOM.QTY_PER ← 기준정보 담당 (회사마다 다름)" */
+/** 필요한 것 목록 — "BOM.QTY_PER ← 기준정보 (ERP에서 받음)" + 메모 (회사마다 다름) */
 function needsList(node: ButtonCard): HTMLElement {
   return el(
     "ul",
