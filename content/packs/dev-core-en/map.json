@@ -6,13 +6,22 @@
     "Shop floor"
   ],
   "previousPrefix": "Prev button: ",
+  "baseIds": [
+    "btn-master"
+  ],
+  "groups": [
+    [
+      "btn-issue",
+      "btn-check",
+      "btn-assign"
+    ]
+  ],
   "laps": [
     {
       "lap": 1,
       "title": "Lap 1 · Core 1 chain",
       "nodeIds": [
         "btn-s0",
-        "btn-master",
         "btn-receive",
         "btn-confirm",
         "btn-issue",
@@ -26,7 +35,6 @@
       "title": "Lap 2 · Core 2 three new buttons",
       "nodeIds": [
         "btn-s0",
-        "btn-master",
         "btn-receive",
         "btn-confirm",
         "btn-issue",

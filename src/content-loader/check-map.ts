@@ -24,9 +24,13 @@ export function checkMap(map: MapData, questions: readonly AuthoredQuestion[], s
       if (previous !== null && !labels.has(previous)) errors.push(`${label} needs.giver: 없는 버튼 '${previous}'`);
     }
   }
+  const baseIds = new Set(map.baseIds ?? []);
   for (const lap of map.laps) {
     lap.nodeIds.filter((id) => !nodeIds.has(id)).forEach((id) => errors.push(`[map] laps.${lap.lap}: 없는 칸 '${id}'`));
+    lap.nodeIds.filter((id) => baseIds.has(id)).forEach((id) => errors.push(`[map] laps.${lap.lap}: 바탕 칸 '${id}'은 사슬에 넣지 않음`));
   }
+  [...baseIds].filter((id) => !nodeIds.has(id)).forEach((id) => errors.push(`[map] baseIds: 없는 칸 '${id}'`));
+  (map.groups ?? []).flat().filter((id) => !nodeIds.has(id)).forEach((id) => errors.push(`[map] groups: 없는 칸 '${id}'`));
   for (const incident of map.incidents) {
     const label = `[${incident.id}]`;
     if (seen.has(incident.id)) errors.push(`${label} id: 중복된 id`);

@@ -52,8 +52,16 @@ export function collect(progress: MapProgress, cardId: string): MapProgress {
   return progress.dex.includes(cardId) ? progress : { ...progress, dex: [...progress.dex, cardId] };
 }
 
-export function lapLit(lap: MapLap, progress: MapProgress): boolean {
-  return lap.nodeIds.every((id) => (progress.stars[id] ?? 0) > 0);
+const lit = (progress: MapProgress, id: string): boolean => (progress.stars[id] ?? 0) > 0;
+
+/** 바퀴 밝힘 = 바탕 칸 + 그 바퀴 칸이 모두 별 1개 이상 (Design factory-map 7-3) */
+export function lapLit(map: MapData, lap: MapLap, progress: MapProgress): boolean {
+  return [...(map.baseIds ?? []), ...lap.nodeIds].every((id) => lit(progress, id));
+}
+
+/** 🚚 토큰 자리 — 사슬 칸 중 별 0개인 첫 칸 (바탕은 오더가 지나가지 않으므로 제외). 다 밝혔으면 null */
+export function tokenNode(map: MapData, progress: MapProgress): string | null {
+  return visibleLap(map, progress)?.nodeIds.find((id) => !lit(progress, id)) ?? null;
 }
 
 /**
@@ -63,7 +71,7 @@ export function lapLit(lap: MapLap, progress: MapProgress): boolean {
 export function visibleLap(map: MapData, progress: MapProgress): MapLap | undefined {
   let current = map.laps[0];
   for (const lap of map.laps.slice(1)) {
-    if (!current || !lapLit(current, progress)) break;
+    if (!current || !lapLit(map, current, progress)) break;
     current = lap;
   }
   return current;
@@ -72,15 +80,16 @@ export function visibleLap(map: MapData, progress: MapProgress): MapLap | undefi
 /** 3바퀴 = 사건 파일: 마지막 바퀴까지 다 밝히면 나타난다 */
 export function incidentsUnlocked(map: MapData, progress: MapProgress): boolean {
   const last = map.laps[map.laps.length - 1];
-  return map.incidents.length > 0 && last !== undefined && visibleLap(map, progress) === last && lapLit(last, progress);
+  return map.incidents.length > 0 && last !== undefined && visibleLap(map, progress) === last && lapLit(map, last, progress);
 }
 
 export type MapTarget = { kind: "node"; id: string } | { kind: "incident"; id: string } | { kind: "done" };
 
-/** "▶ 다음 칸" — 보이는 바퀴에서 별 0개인 첫 칸 → 안 풀린 사건 → 완주 */
+/** "▶ 다음 칸" — 바탕 칸(기준정보가 먼저) → 보이는 바퀴에서 별 0개인 첫 칸 → 안 풀린 사건 → 완주 */
 export function nextTarget(map: MapData, progress: MapProgress): MapTarget {
-  const lap = visibleLap(map, progress);
-  const node = lap?.nodeIds.find((id) => (progress.stars[id] ?? 0) === 0);
+  const base = (map.baseIds ?? []).find((id) => !lit(progress, id));
+  if (base) return { kind: "node", id: base };
+  const node = tokenNode(map, progress);
   if (node) return { kind: "node", id: node };
   if (incidentsUnlocked(map, progress)) {
     const incident = map.incidents.find((item) => !progress.solved.includes(item.id));

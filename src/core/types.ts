@@ -127,7 +127,17 @@ export type Incident = { id: string; title: string; nodeId: string; questionIds:
 export type MapLap = { lap: number; title: string; nodeIds: string[] };
 
 /** 지도 "누가"의 앞 버튼 접두어 — 팩 언어마다 다름 (기본 "앞 버튼: ", Design english-edition 1장) */
-export type MapData = { givers: string[]; laps: MapLap[]; nodes: ButtonCard[]; incidents: Incident[]; previousPrefix?: string | undefined };
+export type MapData = {
+  givers: string[];
+  laps: MapLap[];
+  nodes: ButtonCard[];
+  incidents: Incident[];
+  previousPrefix?: string | undefined;
+  /** 사슬 밖 "바탕" 칸 (기준정보) — 오더가 지나가지 않음, 바퀴마다 함께 밝혀야 함 (Design factory-map 7-3) */
+  baseIds?: string[] | undefined;
+  /** 순서 없는 묶음 (준비 3종) — 지도에서 화살표 대신 "＋" */
+  groups?: string[][] | undefined;
+};
 
 /** 화면·팩 언어 (Design english-edition 1장) */
 export const LANGUAGES = ["ko", "en"] as const;

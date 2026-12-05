@@ -12,6 +12,7 @@ import {
   recordIncident,
   recordNode,
   starsFor,
+  tokenNode,
   visibleLap,
   type MapProgress,
 } from "./map-progress";
@@ -115,11 +116,21 @@ export class MapMode {
     this.save(after);
     this.version += 1;
     this.pendingBanner = this.bannerFor(opened);
-    const target = nextTarget(this.map, after);
-    const toId = target.kind === "node" ? target.id : target.kind === "incident" ? this.incidentNode(target.id) : undefined;
+    const toId = this.tokenSpot(after);
     const node = spec.kind === "node" ? this.map.nodes.find((item) => item.id === spec.id) : undefined;
-    this.pendingMove = node && cleared && toId && toId !== node.id ? { fromId: node.id, toId, envelope: Boolean(node.toErp) } : null;
+    // 바탕 칸(기준정보)은 오더가 지나가지 않으므로 토큰이 움직이지 않는다 (Design factory-map 7-3)
+    const onChain = node !== undefined && !(this.map.baseIds ?? []).includes(node.id);
+    this.pendingMove = node && onChain && cleared && toId && toId !== node.id ? { fromId: node.id, toId, envelope: Boolean(node.toErp) } : null;
     return opened !== null;
+  }
+
+  /** 🚚 토큰 자리 — 사슬의 첫 빈 칸 → 사건 칸 → (완주) 사슬 첫 칸 */
+  private tokenSpot(progress: MapProgress): string | undefined {
+    const chain = tokenNode(this.map, progress);
+    if (chain) return chain;
+    const target = nextTarget(this.map, progress);
+    if (target.kind === "incident") return this.incidentNode(target.id);
+    return visibleLap(this.map, progress)?.nodeIds[0];
   }
 
   private bannerFor(opened: number | null): string | null {
@@ -135,9 +146,17 @@ export class MapMode {
     return this.map.incidents.find((item) => item.id === incidentId)?.nodeId;
   }
 
-  /** 도감 — 이 팩의 카드를 힌트 없이 맞히면 모인다 */
-  collect(cardId: string): void {
-    if (this.cards.has(cardId)) this.save(collect(this.progress, cardId));
+  /**
+   * 도감 — 이 팩의 카드를 힌트 없이 맞히면 모인다.
+   * 다른 팩에 같은 id가 있을 수 있어(MES 기본 `work-order`) 지금 판의 팩 id가 지도 팩일 때만 (Design factory-map 7-3)
+   */
+  collect(cardId: string, packId: string): void {
+    if (packId === this.loaded.pack.id && this.cards.has(cardId)) this.save(collect(this.progress, cardId));
+  }
+
+  /** 지금 판에서 맞힌 카드 — 지도의 칸·사건이면 지도 팩, 연습장이면 연습장에서 고른 팩의 카드 */
+  collectFrom(round: RoundSpec, practicePackId: string, cardId: string): void {
+    this.collect(cardId, round.kind === "stage" ? practicePackId : this.loaded.pack.id);
   }
 
   /** "▶ 다음 칸"이 시작할 판. 완주했으면 보이는 바퀴의 첫 칸부터 다시 */
@@ -161,17 +180,23 @@ export class MapMode {
     const lap = visibleLap(this.map, this.progress);
     const unlocked = incidentsUnlocked(this.map, this.progress);
     const alerts = new Set(unlocked ? this.map.incidents.filter((item) => !this.progress.solved.includes(item.id)).map((item) => item.nodeId) : []);
-    const nodes = (lap?.nodeIds ?? []).flatMap((id) => {
+    const chainIds = lap?.nodeIds ?? [];
+    const groupOf = new Map((this.map.groups ?? []).flatMap((group, index) => group.map((id): [string, number] => [id, index])));
+    const viewOf = (id: string, index = -1) => {
       const node = this.map.nodes.find((item) => item.id === id);
-      return node ? [{ node, stars: this.progress.stars[id] ?? 0, alert: alerts.has(id) }] : [];
-    });
+      const next = chainIds[index + 1];
+      // 다음 칸과 같은 순서 없는 묶음(준비 3종)이면 화살표 대신 "＋"
+      const joinNext = index >= 0 && next !== undefined && groupOf.has(id) && groupOf.get(id) === groupOf.get(next);
+      return node ? [{ node, stars: this.progress.stars[id] ?? 0, alert: alerts.has(id), joinNext, anyOrder: groupOf.has(id) && index >= 0 && this.groupVisible(id, chainIds, groupOf) }] : [];
+    };
     const target = nextTarget(this.map, this.progress);
-    const tokenAt = target.kind === "node" ? target.id : target.kind === "incident" ? (this.incidentNode(target.id) ?? "") : (nodes[0]?.node.id ?? "");
     const view: MapView = {
       brandTitle,
       lapTitle: unlocked ? t("map.lap3Title") : (lap?.title ?? ""),
-      nodes,
-      tokenAt,
+      nodes: chainIds.flatMap((id, index) => viewOf(id, index)),
+      base: (this.map.baseIds ?? []).flatMap((id) => viewOf(id)),
+      targetId: target.kind === "node" ? target.id : "",
+      tokenAt: this.tokenSpot(this.progress) ?? "",
       nextLabel: this.nextLabel(),
       incidents: unlocked ? this.map.incidents.map((incident) => ({ incident, solved: this.progress.solved.includes(incident.id) })) : null,
       dexLabel: t("map.dex", { count: this.progress.dex.filter((id) => this.cards.has(id)).length, total: this.cards.size }),
@@ -181,6 +206,11 @@ export class MapMode {
     this.pendingBanner = null;
     this.pendingMove = null;
     return view;
+  }
+
+  /** 묶음 칸이 이 바퀴에 2개 이상 있을 때만 "순서 없음" (1바퀴엔 불출 하나뿐) */
+  private groupVisible(id: string, chainIds: readonly string[], groupOf: ReadonlyMap<string, number>): boolean {
+    return chainIds.filter((other) => groupOf.get(other) === groupOf.get(id)).length > 1;
   }
 
   dexGroups(): DexGroup[] {

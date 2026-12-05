@@ -5,13 +5,22 @@
     "IF 담당",
     "현장"
   ],
+  "baseIds": [
+    "btn-master"
+  ],
+  "groups": [
+    [
+      "btn-issue",
+      "btn-check",
+      "btn-assign"
+    ]
+  ],
   "laps": [
     {
       "lap": 1,
       "title": "1바퀴 · 필수1 사슬",
       "nodeIds": [
         "btn-s0",
-        "btn-master",
         "btn-receive",
         "btn-confirm",
         "btn-issue",
@@ -25,7 +34,6 @@
       "title": "2바퀴 · 필수2 새 버튼 3개",
       "nodeIds": [
         "btn-s0",
-        "btn-master",
         "btn-receive",
         "btn-confirm",
         "btn-issue",

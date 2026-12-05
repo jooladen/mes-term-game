@@ -18,6 +18,7 @@ import {
   recordIncident,
   recordNode,
   starsFor,
+  tokenNode,
   visibleLap,
   type MapProgress,
 } from "../src/map-progress";
@@ -56,11 +57,13 @@ function lightLap(progress: MapProgress, nodeIds: readonly string[]): MapProgres
 }
 
 describe("실제 공장 지도 (dev-core/map.json)", () => {
-  it("지도가 로딩되고 칸 11개 · 바퀴 2개 · 사건 4건 (S1 기준정보는 두 바퀴 모두 S0 다음)", () => {
+  it("지도가 로딩되고 칸 11개 · 바퀴 2개 · 사건 4건 — S1 기준정보는 사슬 밖 바탕, 준비 3종은 순서 없는 묶음", () => {
     const { map } = devCore();
     expect(map.nodes).toHaveLength(11);
-    expect(map.laps.map((lap) => lap.nodeIds.length)).toEqual([8, 11]);
-    expect(map.laps.map((lap) => lap.nodeIds.slice(0, 2))).toEqual([["btn-s0", "btn-master"], ["btn-s0", "btn-master"]]);
+    expect(map.baseIds).toEqual(["btn-master"]);
+    expect(map.laps.map((lap) => lap.nodeIds.length)).toEqual([7, 10]);
+    expect(map.laps.every((lap) => lap.nodeIds[0] === "btn-s0" && !lap.nodeIds.includes("btn-master"))).toBe(true);
+    expect(map.groups).toEqual([["btn-issue", "btn-check", "btn-assign"]]);
     expect(map.incidents).toHaveLength(4);
   });
 
@@ -191,12 +194,18 @@ describe("지도 진행 (map-progress)", () => {
     const { map } = devCore();
     const [lap1, lap2] = map.laps;
     if (!lap1 || !lap2) throw new Error("바퀴 없음");
+    const base = map.baseIds ?? [];
     let progress = emptyProgress();
     expect(visibleLap(map, progress)).toBe(lap1);
-    expect(nextTarget(map, progress)).toEqual({ kind: "node", id: lap1.nodeIds[0] });
-    const almost = lightLap(progress, lap1.nodeIds.slice(0, -1));
+    // 기준정보(바탕)가 먼저 — 원본 사슬 "① 초기화(기준정보) → ② S0". 토큰은 사슬 첫 칸에서 대기
+    expect(nextTarget(map, progress)).toEqual({ kind: "node", id: "btn-master" });
+    expect(tokenNode(map, progress)).toBe("btn-s0");
+    expect(nextTarget(map, lightLap(progress, base))).toEqual({ kind: "node", id: lap1.nodeIds[0] });
+    // 바탕을 안 밝히면 사슬을 다 밝혀도 2바퀴가 안 열린다
+    expect(visibleLap(map, lightLap(progress, lap1.nodeIds))).toBe(lap1);
+    const almost = lightLap(progress, [...base, ...lap1.nodeIds.slice(0, -1)]);
     expect(visibleLap(map, almost)).toBe(lap1);
-    progress = lightLap(progress, lap1.nodeIds);
+    progress = lightLap(progress, [...base, ...lap1.nodeIds]);
     expect(newlyOpenedLap(map, almost, progress)).toBe(2);
     expect(visibleLap(map, progress)).toBe(lap2);
     // 2바퀴에서 새로 들어온 칸(점검)이 다음 칸
@@ -217,18 +226,30 @@ describe("지도 진행 (map-progress)", () => {
 });
 
 describe("지도 모드 (MapMode)", () => {
-  it("칸을 깨면 별이 저장되고, 다음 지도에서 토큰이 다음 칸으로 달린다 (★ 칸이면 봉투)", () => {
+  it("기준정보(바탕)를 깨도 토큰은 그대로, 사슬 칸을 깨면 토큰이 다음 사슬 칸으로 달린다", () => {
     const storage = createMemoryStorage();
     const mode = MapMode.from(realPacks(), storage);
     if (!mode) throw new Error("지도 모드 없음");
-    expect(mode.nextSpec()).toEqual({ kind: "node", id: "btn-s0" });
+    expect(mode.nextSpec()).toEqual({ kind: "node", id: "btn-master" });
+    mode.record({ kind: "node", id: "btn-master" }, 1, true);
+    const afterBase = mode.mapView("T");
+    expect(afterBase.move).toBeNull();
+    expect(afterBase.base[0]?.stars).toBe(3);
+    expect(afterBase.tokenAt).toBe("btn-s0");
     expect(mode.record({ kind: "node", id: "btn-s0" }, 1, true)).toBe(false);
     const view = mode.mapView("TERM DROP");
     expect(view.nodes[0]?.stars).toBe(3);
-    expect(view.move).toEqual({ fromId: "btn-s0", toId: "btn-master", envelope: false });
+    expect(view.move).toEqual({ fromId: "btn-s0", toId: "btn-receive", envelope: false });
     expect(mode.mapView("TERM DROP").move).toBeNull();
     // 새로 만들어도 저장소에서 진행을 읽는다
-    expect(MapMode.from(realPacks(), storage)?.nextSpec()).toEqual({ kind: "node", id: "btn-master" });
+    expect(MapMode.from(realPacks(), storage)?.nextSpec()).toEqual({ kind: "node", id: "btn-receive" });
+  });
+
+  it("★ 칸을 깨면 봉투가 날아간다 (화면에서 🏢 ERP 표지로)", () => {
+    const mode = MapMode.from(realPacks(), createMemoryStorage());
+    if (!mode) throw new Error("지도 모드 없음");
+    mode.record({ kind: "node", id: "btn-issue" }, 1, true);
+    expect(mode.mapView("T").move).toEqual({ fromId: "btn-issue", toId: "btn-s0", envelope: true });
   });
 
   it("1바퀴 마지막 칸을 깨면 true + 2바퀴 배너, 게임 오버면 별 0 · 토큰 그대로", () => {
@@ -237,21 +258,43 @@ describe("지도 모드 (MapMode)", () => {
     const lap1 = mode.map.laps[0]?.nodeIds ?? [];
     expect(mode.record({ kind: "node", id: lap1[0] ?? "" }, 0.1, false)).toBe(false);
     expect(mode.mapView("T").move).toBeNull();
+    mode.record({ kind: "node", id: "btn-master" }, 1, true);
     lap1.slice(0, -1).forEach((id) => mode.record({ kind: "node", id }, 1, true));
     expect(mode.record({ kind: "node", id: lap1.at(-1) ?? "" }, 1, true)).toBe(true);
     const view = mode.mapView("T");
     expect(view.banner).toContain("2");
-    expect(view.nodes).toHaveLength(11);
+    expect(view.nodes).toHaveLength(10);
+    expect(view.base.map((item) => item.node.id)).toEqual(["btn-master"]);
   });
 
-  it("도감: 이 팩 카드만 모이고, 지도 배지 숫자가 늘어난다", () => {
+  it("준비 3종: 2바퀴에서 불출 ＋ 점검 ＋ 배치 (순서 없음), 1바퀴엔 불출 하나라 표시 없음", () => {
     const mode = MapMode.from(realPacks(), createMemoryStorage());
     if (!mode) throw new Error("지도 모드 없음");
-    mode.collect("btn-issue");
-    mode.collect("팩에없는카드");
+    const lap1View = mode.mapView("T").nodes;
+    expect(lap1View.some((item) => item.joinNext || item.anyOrder)).toBe(false);
+    ["btn-master", ...(mode.map.laps[0]?.nodeIds ?? [])].forEach((id) => mode.record({ kind: "node", id }, 1, true));
+    const lap2View = mode.mapView("T").nodes;
+    const flags = Object.fromEntries(lap2View.map((item) => [item.node.id, [item.joinNext, item.anyOrder]]));
+    expect(flags["btn-issue"]).toEqual([true, true]);
+    expect(flags["btn-check"]).toEqual([true, true]);
+    expect(flags["btn-assign"]).toEqual([false, true]);
+    expect(flags["btn-confirm"]).toEqual([false, false]);
+  });
+
+  it("도감: 지도 팩 카드만 — 다른 팩의 같은 id(MES 기본 work-order)는 모이지 않는다", () => {
+    const mode = MapMode.from(realPacks(), createMemoryStorage());
+    if (!mode) throw new Error("지도 모드 없음");
+    mode.collect("btn-issue", "dev-core");
+    mode.collect("팩에없는카드", "dev-core");
+    mode.collectFrom({ kind: "stage" }, "mes-basic", "work-order");
+    expect(mode.dexGroups()[2]?.items.find((item) => item.id === "work-order")?.collected).toBe(false);
+    mode.collectFrom({ kind: "stage" }, "dev-core", "work-order");
+    mode.collectFrom({ kind: "node", id: "btn-s0" }, "mes-basic", "s0-create");
     const groups = mode.dexGroups();
     expect(groups[0]?.items.find((item) => item.id === "btn-issue")?.collected).toBe(true);
-    expect(mode.mapView("T").dexLabel).toMatch(/^📖 1\//);
+    expect(groups[2]?.items.find((item) => item.id === "work-order")?.collected).toBe(true);
+    expect(groups[1]?.items.find((item) => item.id === "s0-create")?.collected).toBe(true);
+    expect(mode.mapView("T").dexLabel).toMatch(/^📖 3\//);
   });
 
   it("지도가 없는 팩만 있으면 지도 모드도 없다 (연습장만)", () => {
@@ -286,6 +329,14 @@ describe("지도 검사 (checkMap)", () => {
     expect(errors.join("\n")).toMatch(/없는 버튼 '없는버튼'/);
     expect(errors.join("\n")).toMatch(/없는 문제 'q-없음'/);
     expect(errors.join("\n")).toMatch(/없는 칸 '유령'/);
+  });
+
+  it("바탕 칸을 사슬에 또 넣거나, 바탕·묶음에 없는 칸을 쓰면 잡는다", () => {
+    const map = { ...base(), baseIds: ["a", "없는바탕"], groups: [["a", "없는묶음"]] };
+    const errors = checkMap(map, [], new Set()).join("\n");
+    expect(errors).toMatch(/바탕 칸 'a'은 사슬에 넣지 않음/);
+    expect(errors).toMatch(/baseIds: 없는 칸 '없는바탕'/);
+    expect(errors).toMatch(/groups: 없는 칸 '없는묶음'/);
   });
 });
 

@@ -293,7 +293,7 @@ export class GameApp {
       this.sound.play(event);
       this.effects = applyEvent(this.effects, event, this.state, this.motionScale, Math.random);
       const cardId = this.state.current?.question.cardId;
-      if (event.type === "land" && event.correct && !event.hinted && cardId) this.mapMode?.collect(cardId);
+      if (event.type === "land" && event.correct && !event.hinted && cardId) this.mapMode?.collectFrom(this.round, this.session.content.pack.id, cardId);
     }
     this.prevState = this.state;
   }

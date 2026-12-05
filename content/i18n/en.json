@@ -45,6 +45,8 @@
   "map.solved": "Solved",
   "map.toMap": "Back to map (Esc)",
   "map.hint": "1 button = 1-min round · Stuck? Tap the block",
+  "map.anyOrder": "Any order",
+  "map.base": "Base",
   "dex.title": "📖 Term Collection",
   "dex.lead": "Cards you answer right without a hint are collected here",
   "dex.buttons": "Button cards",
