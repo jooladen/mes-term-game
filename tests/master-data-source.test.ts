@@ -35,6 +35,12 @@ describe.each(PACKS)("MD-01·02 $lang 지도", ({ map, master, floor, old }) => 
     expect(map.givers).toContain(master);
   });
 
+  it("S1 카드 메모는 '어떻게' — ERP → IS → 주기 배치 → MES, 회사마다 다름 (v0.7.8)", () => {
+    const notes = map.nodes.find((node) => node.id === "btn-master")?.needs.map((need) => need.note ?? "") ?? [];
+    expect(notes.length).toBeGreaterThan(0);
+    for (const note of notes) expect(note).toMatch(/ERP.*IS.*(배치|batch).*MES/);
+  });
+
   it("BOM.QTY_PER는 기준정보(ERP에서 받음), PBT·비가동은 현장 (실습장: 착수 화면에서 입력)", () => {
     const needs = map.nodes.flatMap((node) => node.needs);
     expect(needs.find((need) => need.item.startsWith("BOM.QTY_PER"))?.giver).toBe(master);

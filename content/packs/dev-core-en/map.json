@@ -91,12 +91,12 @@
         {
           "item": "ITEM·BOM·ROUTING (item · parts · operations)",
           "giver": "Master data (from ERP)",
-          "note": "Treated as received from ERP in this app — varies by company"
+          "note": "Changes are sent from ERP through IS by a scheduled batch (e.g., daily) into MES tables — as assumed in this app (method and timing vary by company)"
         },
         {
           "item": "EQUIPMENT·WORKER list",
           "giver": "Master data (from ERP)",
-          "note": "Treated as received from ERP in this app — varies by company"
+          "note": "Changes are sent from ERP through IS by a scheduled batch (e.g., daily) into MES tables — as assumed in this app (method and timing vary by company)"
         }
       ],
       "next": "S3 Material Issue (BOM) · Equip Check · Assign Workers (ROUTING · WORKER) · S4 Chaksu (ROUTING)",
