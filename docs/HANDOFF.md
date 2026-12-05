@@ -59,6 +59,7 @@
 | v0.7.12 | 기준정보 흐름 정정(준): **MES 배치(스케줄러)가 IS에서 가져옴** — 흐름 글 "🏢 ERP → 🔗 IS → ⏰ MES 배치 →", 범례·S1 메모 같은 말 (회사마다 다름) | `*/master-data-source.*` §9 |
 | v0.8.0-1 | 링크 미리보기(og·트위터 카드, `public/og.png` ← `scripts/og-card.html`) + 지도 "만든 사람·문의"(연락처 `content/about.json`, 지금은 GitHub·이슈만 — 이메일·오픈채팅·전화는 준 값 필요) | `*/share-about.*` |
 | v0.8.0-2 | 처음 방문 30초 안내: 범례 맨 위 "👋 처음 오셨나요?" 3단계 + [▶ 바로 한 판] | `*/first-steps.*` |
+| v0.8.0-3 | 회의 한 장면: 칸을 깨면 결과 화면에 말풍선 대화(11칸 한·영 **초안**, 검토 목록 `docs/meeting-lines-review.md`) | `*/meeting-scene.*` |
 
 ## 2. 다음 작업
 
