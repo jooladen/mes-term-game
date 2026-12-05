@@ -117,26 +117,29 @@ function chainCard(view: MapNodeView, index: number, total: number, isTarget: bo
   return card;
 }
 
-/** 위 줄: 왼쪽 "바탕" 칸(기준정보 — 사슬 밖), 오른쪽 🏢 ERP 표지(★ 봉투가 날아가는 곳) */
+/** 위 줄: "바탕" 칸(기준정보 — 사슬 밖) */
 function baseRow(view: MapView, handlers: MapHandlers): HTMLElement {
   const tiles = view.base.map((item) => {
     const card = nodeCard(item, item.node.id === view.targetId, handlers);
     card.classList.add("w-24");
     return card;
   });
-  return el("div", "mt-3 flex items-end justify-between gap-2", "", [
-    el("div", "flex items-end gap-2", "", [el("span", "pb-1 text-[11px] font-bold text-slate-500 dark:text-slate-400", t("map.base")), ...tiles]),
-    erpMark(),
-  ]);
+  return el("div", "mt-3 flex items-end gap-2", "", [el("span", "pb-1 text-[11px] font-bold text-slate-500 dark:text-slate-400", t("map.base")), ...tiles]);
 }
 
-function erpMark(): HTMLElement {
-  const mark = el("div", "rounded-xl border-2 border-dashed border-amber-500 px-3 py-1.5 text-center text-xs font-black text-amber-600 dark:text-amber-400", "", [
-    el("div", "text-xl leading-none", "🏢"),
-    el("div", "mt-0.5", "ERP"),
+/**
+ * ERP 칸(S0 오더생성) 둘레의 🏢 ERP 구역 — 같은 격자 칸에 겹쳐 놓는 장식 (Design erp-zone 2장).
+ * S0 ▶ S2 수신 화살표가 이 점선을 넘어 MES로 들어가고, ★ 봉투도 여기로 돌아온다.
+ * 이름표는 아래 가운데 — 위 왼쪽은 🚚 AUFNR 토큰 자리
+ */
+function erpZone(row: number, col: number): HTMLElement {
+  const zone = el("div", "pointer-events-none relative -m-1 rounded-2xl border-2 border-dashed border-amber-500", "", [
+    el("span", "absolute -bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-white px-1 text-[10px] font-black leading-tight text-amber-600 dark:bg-slate-900 dark:text-amber-400", "🏢 ERP"),
   ]);
-  mark.dataset.erp = "true";
-  return mark;
+  zone.style.gridRow = String(row + 1);
+  zone.style.gridColumn = String(col + 1);
+  zone.dataset.erp = "true";
+  return zone;
 }
 
 /** 토큰이 칸 왼쪽 위에 설 때 왼쪽 끝에서 떨어지는 거리 — 오른쪽의 "＋"·▼ 연결과 겹치지 않게 (폭 390 실측) */
@@ -172,7 +175,7 @@ function animate(container: HTMLElement, token: HTMLElement, view: MapView, hand
       requestAnimationFrame(() => {
         handlers.onAnimate("envelope");
         envelope.style.transition = `left ${ENVELOPE_MS}ms cubic-bezier(0.3, 0, 0.3, 1), top ${ENVELOPE_MS}ms cubic-bezier(0.5, -0.6, 0.5, 1), opacity 300ms ${ENVELOPE_MS}ms`;
-        // ★ = ERP로 보냄 → 바탕 줄의 🏢 ERP 표지로 (Design factory-map 7-3)
+        // ★ = ERP로 보냄 → S0 둘레의 🏢 ERP 구역으로 (Design erp-zone 2장)
         placeAt(container, envelope, "[data-erp]");
         envelope.style.opacity = "0";
       });
@@ -212,7 +215,14 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   // 좁은 화면(휴대폰)은 칸 사이를 좁힌다. 폭 640 이상(sm)은 그대로 (Design mobile-fit 2장)
   const grid = el("div", "mt-4 grid grid-cols-4 gap-x-2 gap-y-5 sm:gap-x-4");
   grid.style.gridTemplateRows = `repeat(${rows}, auto)`;
-  view.nodes.forEach((item, index) => grid.append(chainCard(item, index, view.nodes.length, item.node.id === view.targetId, handlers)));
+  view.nodes.forEach((item, index) => {
+    // 구역을 먼저 넣어야 칸 카드가 점선 위에 그려진다
+    if (item.node.system === "ERP") {
+      const { row, col } = snakePosition(index);
+      grid.append(erpZone(row, col));
+    }
+    grid.append(chainCard(item, index, view.nodes.length, item.node.id === view.targetId, handlers));
+  });
   // 바탕 줄 + 사슬 격자를 한 상자에 — 토큰·봉투가 둘 사이를 오갈 수 있게
   const field = el("div", `relative ${view.banner ? "map-shine" : ""}`, "", [baseRow(view, handlers), grid]);
   // 오더 토큰 = 🚚 + AUFNR (이 오더번호가 사슬 끝까지 따라간다)
