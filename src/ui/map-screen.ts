@@ -3,7 +3,7 @@ import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
-import { labButton, legendToggle } from "./map-legend";
+import { labButton, legendToggle, resetControl } from "./map-legend";
 import { erpSendMark } from "./question-card";
 
 // 공장 지도 첫 화면 (Design factory-map 1·4장) — 지도 한 장 + "▶ 다음 칸" 버튼 하나
@@ -49,6 +49,8 @@ export type MapHandlers = {
   onAnimate: (kind: AnimateKind) => void;
   /** 범례를 자동으로 열었을 때 — 다음부턴 열지 않게 저장 */
   onLegendShown: () => void;
+  /** ↺ 확인 뒤 — 지도 별·사건 초기화 (Design progress-reset) */
+  onReset: () => void;
 };
 
 const COLUMNS = 4;
@@ -250,6 +252,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   animateMap(field, token, view.tokenAt, view.move, handlers.onAnimate);
   // 범례 자리 — "?"로 열고 닫는다. 처음 방문이면 열린 채로 시작하고 곧바로 저장
   const legendSlot = el("div");
+  const resetSlot = el("div");
   if (view.legendOpen) handlers.onLegendShown();
 
   return panel([
@@ -258,13 +261,16 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
         el("h1", "logo-title text-3xl font-black tracking-tight leading-none", view.brandTitle),
         el("p", "text-xs font-bold text-slate-500 dark:text-slate-400", `${t("map.title")} · ${view.lapTitle}`),
       ]),
-      el("div", "flex shrink-0 items-center gap-1.5", "", [
+      // 좁은 화면(320)에서 버튼 4개가 넘치지 않게 줄바꿈 허용
+      el("div", "flex flex-wrap items-center justify-end gap-1.5", "", [
         ...(view.labUrl ? [labButton(view.labUrl)] : []),
         legendToggle(legendSlot, view.legendOpen),
+        resetControl(resetSlot, handlers.onReset),
         button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
       ]),
     ]),
     legendSlot,
+    resetSlot,
     ...(view.banner ? [el("p", "panel-pop mt-2 rounded-lg bg-amber-100 px-3 py-1.5 text-center text-sm font-extrabold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", view.banner)] : []),
     field,
     ...(view.incidents ? [incidentList(view.incidents, handlers)] : []),

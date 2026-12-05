@@ -53,6 +53,30 @@ export function labButton(url: string): HTMLElement {
   return link;
 }
 
+/**
+ * ↺ 지도 진행 초기화 — 누르면 slot에 확인 상자, [초기화]일 때만 onConfirm (Design progress-reset 2장).
+ * 브라우저 확인 창(confirm) 대신 화면 안 상자 — 휴대폰에서도 같은 모양
+ */
+export function resetControl(slot: HTMLElement, onConfirm: () => void): HTMLElement {
+  const close = (): void => slot.replaceChildren();
+  const ask = (): HTMLElement => {
+    const box = el("div", "panel-pop mt-3 rounded-xl border border-red-300 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950/40", "", [
+      el("p", "text-sm font-bold leading-snug", t("reset.ask")),
+      el("div", "mt-2.5 flex gap-2", "", [
+        button(t("reset.yes"), () => { close(); onConfirm(); }, "flex-1 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-red-500"),
+        button(t("reset.no"), close, "flex-1 rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-bold hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600"),
+      ]),
+    ]);
+    box.dataset.resetAsk = "true";
+    return box;
+  };
+  const toggle = button("↺", () => (slot.hasChildNodes() ? close() : slot.replaceChildren(ask())), HEAD_BUTTON);
+  toggle.setAttribute("aria-label", t("map.reset"));
+  toggle.title = t("map.reset");
+  toggle.dataset.reset = "true";
+  return toggle;
+}
+
 /** "?" 버튼 + 범례 자리 — open이면 처음부터 열린 채로 */
 export function legendToggle(slot: HTMLElement, open: boolean): HTMLElement {
   const toggle = button("?", () => show(!slot.hasChildNodes()), HEAD_BUTTON);

@@ -87,12 +87,19 @@ export class MapMode {
     return this.loaded.map;
   }
 
-  /** 지도 화면을 다시 그릴지 판단하는 열쇠 */
   /** 지도 범례를 봤다고 저장 — 다음부턴 자동으로 열지 않는다 (Design map-legend 3장) */
   markLegendSeen(): void {
     this.storage.set(STORAGE_KEYS.legendSeen, "1");
   }
 
+  /** 지도 진행 초기화 — 별·해결한 사건만 비운다. 도감(dex)·복습 상자는 학습 기록이라 남긴다 (Design progress-reset 1장) */
+  resetProgress(): void {
+    this.pendingMove = null;
+    this.pendingBanner = null;
+    this.save({ ...this.progress, stars: {}, solved: [] });
+  }
+
+  /** 지도 화면을 다시 그릴지 판단하는 열쇠 */
   get viewKey(): string {
     return String(this.version);
   }
