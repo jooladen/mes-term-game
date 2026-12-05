@@ -134,7 +134,9 @@ tests/                          core·content-loader·layout·platform 단위 �
 | `source` | 근거 (예: "ISA-95 분류 + 일반 MES 관행 — 준 확정 필요") |
 | `stage` | 판 번호 |
 
-교차 검사 (load-pack): id 중복 금지, `category`가 팩에 존재, `stage`가 팩에 존재, `categories` 길이 = `LANE_COUNT`.
+교차 검사 (load-pack): id 중복 금지, `category`가 팩에 존재, `stage`가 팩에 존재, `categories` 길이 = `LANE_COUNT`, `output`이 `name`과 같으면 오류 (2026-12-05 전수 검사 `docs/03-analysis/terms-audit.md`에서 추가).
+
+**카드 원칙**: 모든 문제의 정답은 그 용어 카드(소속 / Input / Output)에 반드시 그대로 있어야 한다. 실제 팩으로 자동 테스트한다. 답이 문제에 보이는 쉬운 문제는 허용한다 (Plan 1.6).
 
 ### 4.3 Question
 `{ id, kind: 'classify' | 'input' | 'output', termId, prompt, choices: 4개, answerIndex }`

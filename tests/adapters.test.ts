@@ -3,12 +3,12 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadPack, termsForStage } from "../src/content-loader/load-pack";
 import { createGame } from "../src/core/game-state";
-import { checkRelationFeasibility } from "../src/core/question-factory";
+import { buildQuestions, checkRelationFeasibility } from "../src/core/question-factory";
 import { createRng } from "../src/core/rng";
 import { keyToAction } from "../src/platform/input";
 import { createBrowserStorage, createMemoryStorage } from "../src/platform/storage";
 import { BLOCK_HIT_SLOP, CANVAS, FIELD_HEIGHT, LANE_WIDTH, blockRect, hitTest } from "../src/render/layout";
-import { makeQuestion, makeTerm } from "./helpers";
+import { TEMPLATES, makeQuestion, makeTerm } from "./helpers";
 
 const PACK_DIR = resolve("content", "packs", "mes-basic");
 const readJson = (file: string): unknown => JSON.parse(readFileSync(resolve(PACK_DIR, file), "utf8"));
@@ -32,6 +32,36 @@ describe("실제 콘텐츠 (mes-basic)", () => {
     const stageOne = termsForStage(loaded.terms, 1);
     expect(stageOne).toHaveLength(30);
     expect(checkRelationFeasibility(stageOne)).toEqual([]);
+  });
+
+  it("모든 문제의 정답이 그 용어의 카드에 반드시 들어 있다 (카드 보고 맞히는 흐름 보장)", () => {
+    const loaded = loadPack(readJson("pack.json"), readJson("terms.json"));
+    if (!loaded.ok) throw new Error(loaded.errors.join("\n"));
+    const { pack, terms } = loaded;
+    const termById = new Map(terms.map((term) => [term.id, term]));
+    const missing: string[] = [];
+    // 관계 문제는 Input/Output을 난수로 고르므로 시드를 바꿔 가며 가능한 문제를 모두 만든다
+    for (let seed = 1; seed <= 60; seed++) {
+      const { questions } = buildQuestions(terms, pack.categories, TEMPLATES, createRng(seed));
+      for (const question of questions) {
+        const term = termById.get(question.termId);
+        const answer = question.choices[question.answerIndex];
+        if (!term || answer === undefined) throw new Error(`잘못된 문제 ${question.id}`);
+        const categoryLabel = pack.categories.find((category) => category.id === term.category)?.label;
+        const onCard =
+          question.kind === "classify" ? answer === categoryLabel
+          : question.kind === "input" ? term.inputs.includes(answer)
+          : answer === term.output;
+        if (!onCard) missing.push(`${question.id} → ${answer}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("Output이 자기 이름인 용어는 없다", () => {
+    const loaded = loadPack(readJson("pack.json"), readJson("terms.json"));
+    if (!loaded.ok) throw new Error(loaded.errors.join("\n"));
+    expect(loaded.terms.filter((term) => term.output === term.name).map((term) => term.name)).toEqual([]);
   });
 });
 
@@ -65,6 +95,11 @@ describe("load-pack", () => {
     expect(text).toContain("[dup] id: 중복된 id");
     expect(text).toContain("[dup] category");
     expect(text).toContain("[dup] stage");
+  });
+
+  it("Output이 용어 이름과 같으면 오류", () => {
+    const result = loadPack(validPack, [makeTerm("self", { name: "생산실적", output: "생산실적" })]);
+    expect(!result.ok && result.errors.some((message) => message.startsWith("[self] output: 용어 이름과 같음"))).toBe(true);
   });
 });
 

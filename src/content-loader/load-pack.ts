@@ -35,6 +35,10 @@ function crossCheck(pack: Pack, terms: readonly Term[]): string[] {
     seen.add(term.id);
     if (!categoryIds.has(term.category)) errors.push(`[${term.id}] category: 팩에 없는 분류 '${term.category}'`);
     if (!stageNumbers.has(term.stage)) errors.push(`[${term.id}] stage: 팩에 없는 판 ${term.stage}`);
+    // "생산실적의 Output = 생산실적"처럼 자기 이름이면 정답 노릇을 못 한다 (2026-12-05 전수 검사에서 발견)
+    if (term.output.trim() === term.name.trim()) {
+      errors.push(`[${term.id}] output: 용어 이름과 같음 — 이 용어가 만들어 내는 내용을 적어야 함`);
+    }
   }
   return errors;
 }
