@@ -16,7 +16,7 @@ import {
   visibleLap,
   type MapProgress,
 } from "./map-progress";
-import type { StoragePort } from "./platform/storage";
+import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
 import { buildCards, cardLabel, type Card } from "./play-content";
 import type { DexGroup } from "./ui/dex-screen";
 import { promptTemplates, t } from "./ui/i18n";
@@ -87,6 +87,11 @@ export class MapMode {
   }
 
   /** 지도 화면을 다시 그릴지 판단하는 열쇠 */
+  /** 지도 범례를 봤다고 저장 — 다음부턴 자동으로 열지 않는다 (Design map-legend 3장) */
+  markLegendSeen(): void {
+    this.storage.set(STORAGE_KEYS.legendSeen, "1");
+  }
+
   get viewKey(): string {
     return String(this.version);
   }
@@ -224,6 +229,7 @@ export class MapMode {
       reviewNext: this.review.upcoming,
       banner: this.pendingBanner,
       move: this.pendingMove,
+      legendOpen: this.storage.get(STORAGE_KEYS.legendSeen) === null,
     };
     this.pendingBanner = null;
     this.pendingMove = null;

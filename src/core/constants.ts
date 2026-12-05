@@ -24,3 +24,6 @@ export const MS_PER_SECOND = 1000;
 
 /** 공장 지도 칸의 별 최대 개수 (Design factory-map 3장) */
 export const MAX_STARS = 3;
+
+/** ERP로 보내는(송신) 버튼 표시 — 받은 별(★)과 헷갈리지 않게 봉투, 지도의 ✉️ 비행과 같은 모양 (Design map-legend 1장) */
+export const ERP_SEND_MARK = "✉️";

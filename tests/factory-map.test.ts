@@ -1,12 +1,10 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { realPacks } from "./real-packs";
 import { describe, expect, it } from "vitest";
 import { MAX_NODE_QUESTIONS, buildNodeQuestions, shortItem } from "../src/core/node-questions";
 import { createRng } from "../src/core/rng";
 import type { MapData, NodePromptTemplates } from "../src/core/types";
 import { checkMap } from "../src/content-loader/check-map";
 import type { LoadedPack } from "../src/content-loader/load-pack";
-import { assemblePacks } from "../src/content-loader/registry";
 import { MapMode } from "../src/map-mode";
 import {
   collect,
@@ -25,25 +23,9 @@ import {
 import { createMemoryStorage } from "../src/platform/storage";
 import { arrowTo, snakePosition } from "../src/ui/map-screen";
 
-const PACKS_DIR = resolve("content", "packs");
-const readPackFiles = (file: string): Record<string, unknown> =>
-  Object.fromEntries(
-    readdirSync(PACKS_DIR).flatMap((dir) => {
-      try {
-        return [[`/content/packs/${dir}/${file}`, JSON.parse(readFileSync(resolve(PACKS_DIR, dir, file), "utf8"))]];
-      } catch {
-        return [];
-      }
-    }),
-  );
 
 const TEMPLATES: NodePromptTemplates = { holds: "{label} 쥐는 것", needs: "{label} 필요", giver: "{item} 누가", next: "{label} 다음" };
 
-function realPacks(): LoadedPack[] {
-  const result = assemblePacks(readPackFiles("pack.json"), readPackFiles("terms.json"), readPackFiles("questions.json"), readPackFiles("map.json"));
-  if (!result.ok) throw new Error(result.errors.join("\n"));
-  return result.packs;
-}
 
 const devCore = (): LoadedPack & { map: MapData } => {
   const pack = realPacks().find((item) => item.map !== null);

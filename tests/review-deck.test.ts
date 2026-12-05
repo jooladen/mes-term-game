@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { readPackFiles } from "./real-packs";
 import { describe, expect, it } from "vitest";
 import { assemblePacks, packsForLanguage } from "../src/content-loader/registry";
 import { createRng } from "../src/core/rng";
@@ -73,17 +72,6 @@ describe("복습 상자 (review.ts)", () => {
   });
 });
 
-const PACKS_DIR = resolve("content", "packs");
-const readPackFiles = (file: string): Record<string, unknown> =>
-  Object.fromEntries(
-    readdirSync(PACKS_DIR).flatMap((dir) => {
-      try {
-        return [[`/content/packs/${dir}/${file}`, JSON.parse(readFileSync(resolve(PACKS_DIR, dir, file), "utf8"))]];
-      } catch {
-        return [];
-      }
-    }),
-  );
 
 function korean() {
   const result = assemblePacks(readPackFiles("pack.json"), readPackFiles("terms.json"), readPackFiles("questions.json"), readPackFiles("map.json"));

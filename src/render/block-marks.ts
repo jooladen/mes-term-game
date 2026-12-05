@@ -1,12 +1,13 @@
+import { ERP_SEND_MARK } from "../core/constants";
 import type { Question, SystemTag } from "../core/types";
 import type { Palette } from "./palette";
 import { FONT_FAMILY } from "./text";
 
-// 블록 가장자리에 붙는 표시들 — 종류 배지(가운데), 시스템 칩(왼쪽), ★(오른쪽)
+// 블록 가장자리에 붙는 표시들 — 종류 배지(가운데), 시스템 칩(왼쪽), ✉️ ERP로 보냄(오른쪽)
 
 const BADGE_FONT_PX = 9;
 const CHIP_FONT_PX = 9;
-const STAR_FONT_PX = 15;
+const ERP_MARK_FONT_PX = 13;
 
 /** 시스템 색 — 카드의 Tailwind 칩과 같은 색 (Design dev-core-pack 6.2) */
 export const SYSTEM_COLORS: Record<SystemTag, string> = {
@@ -15,7 +16,6 @@ export const SYSTEM_COLORS: Record<SystemTag, string> = {
   MES: "#38bdf8",
 };
 const CHIP_TEXT = "#0f172a";
-const STAR_COLOR = "#facc15";
 
 function pill(ctx: CanvasRenderingContext2D, label: string, x: number, fill: string, text: string): void {
   const width = ctx.measureText(label).width + 10;
@@ -45,8 +45,7 @@ export function drawBlockMarks(
     pill(ctx, question.system, width / 2 + 2, SYSTEM_COLORS[question.system], CHIP_TEXT);
   }
   if (question.toErp) {
-    ctx.font = `${STAR_FONT_PX}px ${FONT_FAMILY}`;
-    ctx.fillStyle = STAR_COLOR;
-    ctx.fillText("★", blockWidth - 8, 0);
+    ctx.font = `${ERP_MARK_FONT_PX}px ${FONT_FAMILY}`;
+    ctx.fillText(ERP_SEND_MARK, blockWidth - 10, 0);
   }
 }

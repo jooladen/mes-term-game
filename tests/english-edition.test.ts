@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { readPackFiles } from "./real-packs";
 import { describe, expect, it } from "vitest";
 import en from "../content/i18n/en.json";
 import ko from "../content/i18n/ko.json";
@@ -12,17 +11,6 @@ import { MapMode } from "../src/map-mode";
 import { createMemoryStorage } from "../src/platform/storage";
 import { detectLanguage, setLanguage, t } from "../src/ui/i18n";
 
-const PACKS_DIR = resolve("content", "packs");
-const readPackFiles = (file: string): Record<string, unknown> =>
-  Object.fromEntries(
-    readdirSync(PACKS_DIR).flatMap((dir) => {
-      try {
-        return [[`/content/packs/${dir}/${file}`, JSON.parse(readFileSync(resolve(PACKS_DIR, dir, file), "utf8"))]];
-      } catch {
-        return [];
-      }
-    }),
-  );
 
 function allPacks(): LoadedPack[] {
   const result = assemblePacks(readPackFiles("pack.json"), readPackFiles("terms.json"), readPackFiles("questions.json"), readPackFiles("map.json"));
@@ -56,9 +44,10 @@ describe("화면 문구 (i18n)", () => {
 
   it("setLanguage로 문구가 바뀐다", () => {
     setLanguage("en");
-    expect(t("map.next", { label: "S0 Create Order" })).toBe("▶ Next: S0 Create Order");
+    // v0.7.5 map-legend D: "다음 칸" → "시작" (지도 이동이 아니라 판 시작이라는 뜻)
+    expect(t("map.next", { label: "S0 Create Order" })).toBe("▶ Play: S0 Create Order");
     setLanguage("ko");
-    expect(t("map.next", { label: "S0 오더생성" })).toBe("▶ 다음 칸: S0 오더생성");
+    expect(t("map.next", { label: "S0 오더생성" })).toBe("▶ 시작: S0 오더생성");
   });
 });
 

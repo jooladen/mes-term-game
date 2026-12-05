@@ -1,0 +1,51 @@
+import { ERP_SEND_MARK } from "../core/constants";
+import { button, el } from "./dom";
+import { t, type MessageKey } from "./i18n";
+
+// 지도 보는 법 — "?" 버튼과 범례 상자 (Design map-legend 2장). 열기/닫기는 화면 안에서만, 앱 상태 없음
+
+/** 범례 한 줄 = 표시 + 뜻. 표시 글은 시스템 이름·기호라 한·영 같다 (바탕·순서 없음은 화면 말과 같게 i18n) */
+const ROWS: readonly { mark: string | MessageKey; text: MessageKey; markClass: string }[] = [
+  { mark: "🏢 ERP", text: "legend.erp", markClass: "text-amber-600 dark:text-amber-400" },
+  { mark: "🔗 IS", text: "legend.is", markClass: "rounded bg-violet-500 px-1 text-white" },
+  { mark: "🏭 MES", text: "legend.mes", markClass: "text-sky-600 dark:text-sky-300" },
+  { mark: ERP_SEND_MARK, text: "legend.send", markClass: "" },
+  { mark: "★★☆", text: "legend.stars", markClass: "text-amber-400" },
+  { mark: "🚚 AUFNR", text: "legend.token", markClass: "" },
+  { mark: "map.base", text: "legend.base", markClass: "text-slate-500 dark:text-slate-400" },
+  { mark: "map.anyOrder", text: "legend.anyOrder", markClass: "rounded bg-emerald-500 px-1 text-white" },
+  { mark: "legend.roundMark", text: "legend.round", markClass: "" },
+];
+
+const isKey = (mark: string): mark is MessageKey => /^[a-z]+\.[a-zA-Z]+$/.test(mark);
+
+/** 범례 상자 — 머리줄과 지도 사이에 끼운다 (덮지 않아 휴대폰에서도 겹치지 않음) */
+export function legendBox(onClose: () => void): HTMLElement {
+  // 왼쪽 칸은 폭 고정, 표시는 글 길이만큼 (색 배경이 칸 전체로 늘어나지 않게)
+  const rows = ROWS.map(({ mark, text, markClass }) =>
+    el("div", "flex items-baseline gap-2", "", [
+      el("span", "w-[4.5rem] shrink-0", "", [el("span", `inline-block whitespace-nowrap text-[11px] font-black ${markClass}`, isKey(mark) ? t(mark) : mark)]),
+      el("span", "text-xs leading-snug", t(text)),
+    ]),
+  );
+  const box = el("div", "panel-pop mt-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/70 sm:p-3", "", [
+    el("p", "mb-1.5 text-sm font-extrabold", t("legend.title")),
+    el("div", "flex flex-col gap-1", "", rows),
+    button(t("legend.close"), onClose, "mt-2.5 w-full rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-bold hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600"),
+  ]);
+  box.dataset.legend = "true";
+  return box;
+}
+
+/** "?" 버튼 + 범례 자리 — open이면 처음부터 열린 채로 */
+export function legendToggle(slot: HTMLElement, open: boolean): HTMLElement {
+  const toggle = button("?", () => show(!slot.hasChildNodes()), "h-8 w-8 rounded-lg bg-slate-100 text-sm font-black hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700");
+  toggle.setAttribute("aria-label", t("map.legend"));
+  toggle.title = t("map.legend");
+  function show(next: boolean): void {
+    slot.replaceChildren(...(next ? [legendBox(() => show(false))] : []));
+    toggle.setAttribute("aria-expanded", String(next));
+  }
+  show(open);
+  return toggle;
+}

@@ -3,7 +3,7 @@ import { PREVIOUS_BUTTON_PREFIX } from "../core/node-questions";
 import type { ButtonCard } from "../core/types";
 import { button, cardRow, el, hintNote, panel } from "./dom";
 import { t } from "./i18n";
-import { flowDiagram, systemChip } from "./question-card";
+import { erpSendMark, flowDiagram, systemChip } from "./question-card";
 
 /** 필요한 것 목록 — "BOM.QTY_PER ← 기준정보 담당 (회사마다 다름)" */
 function needsList(node: ButtonCard): HTMLElement {
@@ -50,7 +50,7 @@ export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "
   const { lab, previousPrefix = PREVIOUS_BUTTON_PREFIX } = options;
   const marks = [
     ...(node.system ? [systemChip(node.system)] : []),
-    ...(node.toErp ? [el("span", "text-lg text-amber-400", "★")] : []),
+    ...(node.toErp ? [erpSendMark()] : []),
   ];
   const needsRow = cardRow("card.needs", "");
   needsRow.lastElementChild?.append(needsList(node));

@@ -3,6 +3,8 @@ import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
+import { legendToggle } from "./map-legend";
+import { erpSendMark } from "./question-card";
 
 // 공장 지도 첫 화면 (Design factory-map 1·4장) — 지도 한 장 + "▶ 다음 칸" 버튼 하나
 
@@ -30,6 +32,8 @@ export type MapView = {
   reviewNext: { days: number; count: number } | null;
   banner: string | null;
   move: TokenMove | null;
+  /** 처음 지도에 왔으면 범례를 열어 둔다 (Design map-legend 3장) */
+  legendOpen: boolean;
 };
 
 export type MapHandlers = {
@@ -41,6 +45,8 @@ export type MapHandlers = {
   onReview: () => void;
   /** 토큰이 달리기 시작할 때 / 봉투가 날아갈 때 — 소리 */
   onAnimate: (kind: AnimateKind) => void;
+  /** 범례를 자동으로 열었을 때 — 다음부턴 열지 않게 저장 */
+  onLegendShown: () => void;
 };
 
 const COLUMNS = 4;
@@ -94,7 +100,7 @@ function nodeCard(view: MapNodeView, isTarget: boolean, handlers: MapHandlers): 
     el("div", "mt-1 text-[11px] font-extrabold leading-tight break-keep sm:text-xs", node.label),
     el("div", `mt-0.5 text-[11px] tracking-tight ${stars > 0 ? "text-amber-400" : "text-slate-400"}`, starText(stars)),
   );
-  if (node.toErp) card.append(el("span", "absolute -right-1 -top-2 text-sm text-amber-400", "★"));
+  if (node.toErp) card.append(erpSendMark("absolute -right-1.5 -top-2.5 text-sm leading-none"));
   if (view.anyOrder) card.append(el("span", "absolute -left-1 -top-2 rounded bg-emerald-500 px-1 text-[9px] font-black leading-tight text-white", t("map.anyOrder")));
   return card;
 }
@@ -235,6 +241,9 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   ]);
   field.append(token);
   animateMap(field, token, view.tokenAt, view.move, handlers.onAnimate);
+  // 범례 자리 — "?"로 열고 닫는다. 처음 방문이면 열린 채로 시작하고 곧바로 저장
+  const legendSlot = el("div");
+  if (view.legendOpen) handlers.onLegendShown();
 
   return panel([
     el("div", "flex items-center justify-between", "", [
@@ -242,8 +251,12 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
         el("h1", "logo-title text-3xl font-black tracking-tight leading-none", view.brandTitle),
         el("p", "text-xs font-bold text-slate-500 dark:text-slate-400", `${t("map.title")} · ${view.lapTitle}`),
       ]),
-      button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
+      el("div", "flex shrink-0 items-center gap-1.5", "", [
+        legendToggle(legendSlot, view.legendOpen),
+        button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
+      ]),
     ]),
+    legendSlot,
     ...(view.banner ? [el("p", "panel-pop mt-2 rounded-lg bg-amber-100 px-3 py-1.5 text-center text-sm font-extrabold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", view.banner)] : []),
     field,
     ...(view.incidents ? [incidentList(view.incidents, handlers)] : []),

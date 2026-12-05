@@ -59,6 +59,7 @@ export function overlayDeps(context: OverlayContext, actions: AppActions): Overl
       onPractice: actions.goPractice,
       onReview: () => actions.startRound({ kind: "review" }),
       onAnimate: actions.playSound,
+      onLegendShown: () => mapMode?.markLegendSeen(),
     },
     dexGroups: () => mapMode?.dexGroups() ?? [],
     dexStat: () => mapMode?.recallLabel() ?? null,

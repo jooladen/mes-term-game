@@ -62,4 +62,6 @@ export const STORAGE_KEYS = {
   /** 화면 언어 ko/en (Design english-edition 1장) */
   lang: "mtg.lang",
   stage: (packId: string) => `mtg.stage.${packId}`,
+  /** 지도 범례를 한 번 봤다 (Design map-legend 3장) */
+  legendSeen: "mtg.legendSeen",
 } as const;

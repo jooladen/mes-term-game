@@ -1,5 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { readPackFiles } from "./real-packs";
 import { describe, expect, it } from "vitest";
 import { authoredForStage, buildAuthoredQuestion, buildAuthoredQuestions } from "../src/core/authored";
 import { isBetterGrade, parseGrade } from "../src/core/grade";
@@ -12,17 +11,6 @@ import { assemblePacks, packDirOf, packsForLanguage } from "../src/content-loade
 import { buildPlayContent, cardLabel, initialSelection, movePack, selectStage } from "../src/play-content";
 import { CATEGORIES, TEMPLATES, makeTerm, makeTerms } from "./helpers";
 
-const PACKS_DIR = resolve("content", "packs");
-const readPackFiles = (file: string): Record<string, unknown> =>
-  Object.fromEntries(
-    readdirSync(PACKS_DIR).flatMap((dir) => {
-      try {
-        return [[`/content/packs/${dir}/${file}`, JSON.parse(readFileSync(resolve(PACKS_DIR, dir, file), "utf8"))]];
-      } catch {
-        return [];
-      }
-    }),
-  );
 
 const pack: Pack = { id: "p", title: "팩", version: "1", categories: CATEGORIES, stages: [{ stage: 1, title: "1판" }, { stage: 2, title: "2판" }] };
 const question = (overrides: Partial<AuthoredQuestion> = {}): AuthoredQuestion => ({

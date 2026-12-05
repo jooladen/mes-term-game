@@ -1,3 +1,4 @@
+import { ERP_SEND_MARK } from "../core/constants";
 import type { AuthoredQuestion, Flow, SystemTag } from "../core/types";
 import { button, cardRow, el, hintNote, panel } from "./dom";
 import { t } from "./i18n";
@@ -39,11 +40,19 @@ function flowRow(flow: Flow): HTMLElement {
   return row;
 }
 
+/** ✉️ ERP로 보냄 표시 — 뜻을 툴팁·화면 읽기로도 (Design map-legend 1장) */
+export function erpSendMark(className = "text-lg leading-none"): HTMLElement {
+  const mark = el("span", className, ERP_SEND_MARK);
+  mark.title = t("card.flowSend");
+  mark.setAttribute("aria-label", t("card.flowSend"));
+  return mark;
+}
+
 /** 직접 쓴 문제의 해설 카드 — 정답이 맨 위에 크게 (카드에 정답 원칙) */
 export function questionCardScreen(question: AuthoredQuestion, onClose: () => void, note = ""): HTMLElement {
   const marks = [
     ...(question.system ? [systemChip(question.system)] : []),
-    ...(question.toErp ? [el("span", "text-lg text-amber-400", "★")] : []),
+    ...(question.toErp ? [erpSendMark()] : []),
   ];
   return panel([
     ...hintNote(note),

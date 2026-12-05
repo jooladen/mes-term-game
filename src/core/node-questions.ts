@@ -3,7 +3,7 @@ import { pickDistinct, shuffle } from "./rng";
 import type { ButtonCard, NodePromptTemplates, Question, Rng } from "./types";
 
 const DISTRACTOR_COUNT = LANE_COUNT - 1;
-/** 칸 하나 = 약 1분 — 자동 4문제 + 연결된 직접 쓴 문제를 합쳐 이 수를 넘지 않는다 (Design factory-map 3장) */
+/** 칸 하나 = 문제 5~6개 한 판 (지도 안내 문구, tests/map-legend가 고정) — 자동 4문제 + 연결된 직접 쓴 문제를 합쳐 이 수를 넘지 않는다 (Design factory-map 3장) */
 export const MAX_NODE_QUESTIONS = 6;
 export const PREVIOUS_BUTTON_PREFIX = "앞 버튼: ";
 const STAGE_CODES = /S\d/g;
