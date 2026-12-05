@@ -119,6 +119,7 @@ export class GameApp {
     this.prevState = { ...this.state, status: "stageClear" };
     this.effects = createEffects();
     Object.assign(this, { phase: "playing", summary: null, reviewCardId: null, dexOpen: false, dexCardId: null });
+    document.body.dataset.round = spec.kind; // 사건 판 = 보스 판 연출 (styles.css, Design fun-pack 3장)
     const content = this.session.content;
     // 지도 판의 보기는 분류가 아니므로 칸 아이콘을 끈다 (연습장으로 돌아가면 applySelection이 되살린다)
     this.renderer.setChoiceIcons(spec.kind === "stage" ? content.icons : new Map());
@@ -144,6 +145,7 @@ export class GameApp {
   /** 지도 또는 연습장 타이틀로 돌아간다 */
   private goHome(phase: "map" | "start"): void {
     Object.assign(this, { phase, summary: null, reviewCardId: null, dexOpen: false, dexCardId: null });
+    delete document.body.dataset.round;
     this.state = idleState();
     this.prevState = this.state;
     this.effects = createEffects();

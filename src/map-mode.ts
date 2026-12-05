@@ -1,5 +1,6 @@
 import { buildAuthoredQuestion } from "./core/authored";
 import { labEntry } from "./core/lab-link";
+import { DailyTracker } from "./daily";
 import { skillStats } from "./map-skill";
 import { MAX_NODE_QUESTIONS, buildNodeQuestions } from "./core/node-questions";
 import { pickDistinct } from "./core/rng";
@@ -50,6 +51,8 @@ export class MapMode {
   private version = 0;
   /** 복습 상자 (Design review-deck) */
   readonly review: ReviewMode;
+  /** 오늘의 칸 + 🔥 연속 (Design fun-pack 1장) */
+  readonly daily: DailyTracker;
 
   private constructor(
     readonly loaded: MapPack,
@@ -59,6 +62,12 @@ export class MapMode {
     this.cards = buildCards(loaded);
     this.progress = parseProgress(storage.get(PROGRESS_KEY(loaded.pack.id)));
     this.review = new ReviewMode(loaded, storage, now);
+    this.daily = new DailyTracker(loaded.pack.id, storage, now);
+  }
+
+  /** 오늘의 칸 후보 — 기준정보 + 지금 보이는 바퀴의 칸 */
+  private dailyIds(): string[] {
+    return [...(this.map.baseIds ?? []), ...(visibleLap(this.map, this.progress)?.nodeIds ?? [])];
   }
 
   /** 지도가 있는 첫 팩으로 만든다. 없으면 null (지도 없이 연습장만). now = 복습 날짜 계산용 시계 */
@@ -150,6 +159,7 @@ export class MapMode {
     if (spec.kind === "stage" || spec.kind === "review") return false;
     const before = this.progress;
     const after = spec.kind === "node" ? recordNode(before, spec.id, starsFor(accuracy, cleared)) : recordIncident(before, spec.id, cleared);
+    if (spec.kind === "node" && cleared) this.daily.onCleared(spec.id, this.dailyIds());
     const opened = newlyOpenedLap(this.map, before, after);
     this.save(after);
     this.version += 1;
@@ -246,7 +256,8 @@ export class MapMode {
       move: this.pendingMove,
       legendOpen: this.storage.get(STORAGE_KEYS.legendSeen) === null,
       labUrl: labEntry(this.loaded.pack.lab, this.loaded.pack.lang) ?? null,
-      skill: skillStats(this.map, this.progress, new Set(this.cards.keys())),
+      skill: skillStats(this.map, this.progress, new Set(this.cards.keys()), this.daily.best),
+      daily: this.daily.view(this.dailyIds(), (id) => this.map.nodes.find((node) => node.id === id)?.label ?? id),
     };
     this.pendingBanner = null;
     this.pendingMove = null;

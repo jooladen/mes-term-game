@@ -3,6 +3,7 @@ import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
+import type { MapDailyView } from "../daily";
 import type { SkillStats } from "../map-skill";
 import { aboutToggle } from "./map-about";
 import { skillBar } from "./map-skill-bar";
@@ -41,6 +42,8 @@ export type MapView = {
   labUrl: string | null;
   /** 실력 대시보드 숫자 (Design skill-cert 1장) */
   skill: SkillStats;
+  /** 오늘의 칸 + 🔥 연속 (Design fun-pack 1장) */
+  daily: MapDailyView | null;
 };
 
 export type MapHandlers = {
@@ -277,7 +280,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
         button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
       ]),
     ]),
-    skillBar(view.skill, certSlot),
+    skillBar(view.skill, certSlot, view.daily, handlers.onNode),
     certSlot,
     legendSlot,
     resetSlot,
