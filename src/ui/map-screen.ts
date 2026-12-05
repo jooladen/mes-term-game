@@ -117,28 +117,46 @@ function chainCard(view: MapNodeView, index: number, total: number, isTarget: bo
   return card;
 }
 
-/** 위 줄: "바탕" 칸(기준정보 — 사슬 밖) */
+/** 시스템 이름표 글 — 시스템 이름이라 한·영 같다 (Design system-zones 2장) */
+const MES_LABEL = "🏭 MES";
+
+/** 위 줄: 왼쪽 "바탕" 칸(기준정보 — 사슬 밖), 오른쪽 "🏭 MES" 이름표(구역 밖 칸은 모두 MES) */
 function baseRow(view: MapView, handlers: MapHandlers): HTMLElement {
   const tiles = view.base.map((item) => {
     const card = nodeCard(item, item.node.id === view.targetId, handlers);
     card.classList.add("w-24");
     return card;
   });
-  return el("div", "mt-3 flex items-end gap-2", "", [el("span", "pb-1 text-[11px] font-bold text-slate-500 dark:text-slate-400", t("map.base")), ...tiles]);
+  const hasMes = view.nodes.some((item) => item.node.system === "MES");
+  const mes = el("span", "pb-1 text-xs font-black text-sky-600 dark:text-sky-300", MES_LABEL);
+  mes.dataset.mes = "true";
+  return el("div", "mt-3 flex items-end justify-between gap-2", "", [
+    el("div", "flex items-end gap-2", "", [el("span", "pb-1 text-[11px] font-bold text-slate-500 dark:text-slate-400", t("map.base")), ...tiles]),
+    ...(hasMes ? [mes] : []),
+  ]);
 }
 
+/** 점선 구역이 있는 시스템 — 색은 칸 윗줄(SYSTEM_BORDER)과 같다. MES는 구역 대신 이름표 */
+const ZONES: Partial<Record<SystemTag, { border: string; text: string; label: string }>> = {
+  ERP: { border: "border-amber-500", text: "text-amber-600 dark:text-amber-400", label: "🏢 ERP" },
+  IS: { border: "border-violet-400", text: "text-violet-600 dark:text-violet-300", label: "🔗 IS" },
+};
+
 /**
- * ERP 칸(S0 오더생성) 둘레의 🏢 ERP 구역 — 같은 격자 칸에 겹쳐 놓는 장식 (Design erp-zone 2장).
- * S0 ▶ S2 수신 화살표가 이 점선을 넘어 MES로 들어가고, ★ 봉투도 여기로 돌아온다.
- * 이름표는 아래 가운데 — 위 왼쪽은 🚚 AUFNR 토큰 자리
+ * ERP 칸(S0)·IS 칸(S2 수신) 둘레의 점선 구역 — 같은 격자 칸에 겹쳐 놓는 장식 (Design system-zones 2장).
+ * S0 ▶ S2 ▶ S2 확정 화살표가 ERP → IS → MES 경계를 넘고, ★ 봉투는 ERP 구역(data-erp)으로 돌아온다.
+ * 이름표는 아래 가운데 — 위 왼쪽은 🚚 AUFNR 토큰 자리. 휴대폰은 두 점선이 붙지 않게 2px만 바깥으로
  */
-function erpZone(row: number, col: number): HTMLElement {
-  const zone = el("div", "pointer-events-none relative -m-1 rounded-2xl border-2 border-dashed border-amber-500", "", [
-    el("span", "absolute -bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-white px-1 text-[10px] font-black leading-tight text-amber-600 dark:bg-slate-900 dark:text-amber-400", "🏢 ERP"),
+function systemZone(system: SystemTag, row: number, col: number): HTMLElement | null {
+  const style = ZONES[system];
+  if (!style) return null;
+  const zone = el("div", `pointer-events-none relative -m-0.5 rounded-2xl border-2 border-dashed sm:-m-1 ${style.border}`, "", [
+    el("span", `absolute -bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-white px-1 text-[10px] font-black leading-tight dark:bg-slate-900 ${style.text}`, style.label),
   ]);
   zone.style.gridRow = String(row + 1);
   zone.style.gridColumn = String(col + 1);
-  zone.dataset.erp = "true";
+  zone.dataset.zone = system;
+  if (system === "ERP") zone.dataset.erp = "true";
   return zone;
 }
 
@@ -175,7 +193,7 @@ function animate(container: HTMLElement, token: HTMLElement, view: MapView, hand
       requestAnimationFrame(() => {
         handlers.onAnimate("envelope");
         envelope.style.transition = `left ${ENVELOPE_MS}ms cubic-bezier(0.3, 0, 0.3, 1), top ${ENVELOPE_MS}ms cubic-bezier(0.5, -0.6, 0.5, 1), opacity 300ms ${ENVELOPE_MS}ms`;
-        // ★ = ERP로 보냄 → S0 둘레의 🏢 ERP 구역으로 (Design erp-zone 2장)
+        // ★ = ERP로 보냄 → S0 둘레의 🏢 ERP 구역으로 (Design erp-zone 2장, system-zones 2장)
         placeAt(container, envelope, "[data-erp]");
         envelope.style.opacity = "0";
       });
@@ -217,10 +235,9 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   grid.style.gridTemplateRows = `repeat(${rows}, auto)`;
   view.nodes.forEach((item, index) => {
     // 구역을 먼저 넣어야 칸 카드가 점선 위에 그려진다
-    if (item.node.system === "ERP") {
-      const { row, col } = snakePosition(index);
-      grid.append(erpZone(row, col));
-    }
+    const { row, col } = snakePosition(index);
+    const zone = item.node.system ? systemZone(item.node.system, row, col) : null;
+    if (zone) grid.append(zone);
     grid.append(chainCard(item, index, view.nodes.length, item.node.id === view.targetId, handlers));
   });
   // 바탕 줄 + 사슬 격자를 한 상자에 — 토큰·봉투가 둘 사이를 오갈 수 있게
