@@ -167,7 +167,8 @@ function baseRow(view: MapView, handlers: MapHandlers): HTMLElement {
   const hasMes = view.nodes.some((item) => item.node.system === "MES");
   const mes = el("span", "text-xs font-black text-sky-600 dark:text-sky-300", MES_LABEL);
   mes.dataset.mes = "true";
-  const flow = el("span", "text-[11px] font-bold leading-snug text-slate-500 dark:text-slate-400", t("map.masterFlow"));
+  // 좁은 화면에서 "배치"가 "배 / 치"로 갈리지 않게 낱말 단위 줄바꿈 (폭 320 실측)
+  const flow = el("span", "break-keep text-[11px] font-bold leading-snug text-slate-500 dark:text-slate-400", t("map.masterFlow"));
   flow.dataset.masterFlow = "true";
   return el("div", "mt-3 flex items-center justify-between gap-2", "", [
     ...(tiles.length > 0 ? [flow] : [el("span")]),
