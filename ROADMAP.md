@@ -4,6 +4,7 @@
 > 핵심 목적: MES 용어(주인공 이름)가 머릿속에 편하고 재미있게 암기되게 한다.
 > 작성: 2026-12-05 · 진행 체크는 `- [x]`로 표시
 > 플레이: https://mes-term-game.vercel.app · 저장소: https://github.com/jooladen/mes-term-game (`main`에 push하면 Vercel 자동 배포)
+> itch.io: https://jooladen.itch.io/term-drop (2026-12-06 등록, **DRAFT — 준만 보임**, 공개 전환은 준 결정)
 
 ---
 
@@ -161,7 +162,8 @@
 - [x] 튜토리얼 → v0.8.0 처음 방문 30초 안내 (`first-steps`)
 - [x] 모바일 터치 조작 → v0.6 (`mobile-fit`)
 - [x] 영어 지원 → v0.6 (`english-edition`, 감수 필요)
-- [ ] itch.io 페이지 등록 (준 직접)
+- [x] itch.io 페이지 등록 → 2026-12-06 v0.8.0 빌드로 DRAFT 등록, 페이지 안에서 한 판 진행 확인 (HANDOFF 1장)
+- [ ] itch.io 공개 전환 (준) — 휴대폰으로 Secret URL 한 판 확인 뒤 Visibility → Public
 
 ## v1.x 판매 확장
 

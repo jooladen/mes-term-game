@@ -26,7 +26,7 @@
 | 목표 | 무료로 풀고 반응 보기 → 돈이 되는 길로 연결 |
 | 앨리 점수 | 무료 공개 기준 62/100 (재미는 실사용자 0명이라 불확실) — v0.8.0 이후 재평가 필요 |
 | Vercel | 지금 무료(Hobby) = **개인·비상업만**. 광고·결제·후원을 붙이려면 Pro(유료) 또는 다른 호스팅. 지금처럼 광고 없이는 문제없음 |
-| itch.io | 올리기 쉬움(우리 빌드 그대로: 상대 경로·파일 8개). 손님 = 인디 게이머라 판매처로는 약함 → **알리는 창구 + 후원** |
+| itch.io | 올리기 쉬움(우리 빌드 그대로: 상대 경로). 손님 = 인디 게이머라 판매처로는 약함 → **알리는 창구 + 후원**. 2026-12-06 **No payments**로 등록(결제 설정 전이라). 후원은 itch 결제 설정 뒤 `$0 or donate`로 |
 | 추천 판매 경로 | ① SI·제조 회사 신입 교육(B2B) ② 인프런 "MES 입문" 강의 + 실습 도구 ③ 크몽 교육 상품. 게임은 데모·간판 |
 | 문의 통로 | 지도 "만든 사람·문의" (`content/about.json`) — 지금은 GitHub·이슈만. 준 값 필요 |
 
@@ -36,6 +36,7 @@
 |---|---|
 | 플레이 | https://mes-term-game.vercel.app — **v0.8.0까지 배포됨** (2026-12-05, 배포 JS가 로컬 빌드와 같은 것 확인, og.png·manifest·sw.js 200) |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
+| itch.io | https://jooladen.itch.io/term-drop — **DRAFT(준만 보임)**. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html` |
 | 로컬 | `pnpm dev --port 5193 --strictPort --bypass-lock` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
 | 테스트 | **229개 통과** (파일 23개) · typecheck·validate·build 0 에러 |
 | 커밋 | 이 문서 갱신 직전까지 72개 (`836bf71`). 최신은 `git log --oneline -5` |
@@ -120,13 +121,14 @@ TERM DROP                         [🧪] [?] [↺] [📖 n/84]   ← 실습장(�
 3. **실제 휴대폰 확인**: 한 판 플레이 · "홈 화면에 추가" 아이콘(TD) · 카톡에 링크 붙여 미리보기 카드(카톡이 옛 미리보기를 캐시할 수 있음) · 영문(EN) → 🧪 → 크롬 "영어로 번역" 후 S0·S2 눌러 화면 깨짐 여부
 4. **영어 감수** (특히 Chaksu, 회의 대사 영문)
 5. 판매 경로 결정 (0-1장)
+6. **itch.io 공개 전환**: 먼저 휴대폰으로 Secret URL(편집 화면 위 DRAFT 옆) 한 판 → 편집 → Visibility **Public** → Save. 높이 720이 화면보다 크면 640으로
 
 ### 4-2. 앨리가 바로 할 수 있는 것 (준 "진행" 필요)
 1. **정리(먼저 권장)**: `src/ui/map-screen.ts` 299 · `src/app.ts` 298 · `src/map-mode.ts` 295줄 → 지도 머리줄(🧪 ? ↺ 📖 + 실력 줄)을 `src/ui/map-header.ts`로 분리. 다음 기능을 넣으면 300줄 기준을 넘음
 2. 연락처 값 받으면 `about.json` 채우기 + 화면 확인
 3. 대사 검토 결과 반영 (`map.json` 한·영 `meeting`)
 4. 주요 화면(지도·결과·수료증) 사진 비교 테스트 — 배치가 깨지면 자동으로 잡게
-5. itch.io용 ZIP (`pnpm build` → `dist` 내용 ZIP, 계정·업로드는 준)
+5. ~~itch.io용 ZIP~~ → 2026-12-06 완료. 새 버전을 올릴 땐 8-2 "itch ZIP" 명령으로 다시 만들고, 업로드·Save는 준 (itch 편집 → Uploads에서 옛 파일 교체 + "played in the browser" 체크)
 
 ## 5. 미결 사항 (준 확인 필요)
 
@@ -134,7 +136,7 @@ TERM DROP                         [🧪] [?] [↺] [📖 n/84]   ← 실습장(�
 |---|---|
 | 1 | dev-core 문제 50개 · 용어 20개 내용 확정 (특히 오답이 실제로 맞는 경우) |
 | 2 | 문서 불일치: 작업지시 상태 3칸(mes-plus) vs 5칸(mes-plus2·3) / 재전송 E→Y vs E→P→Y / 생산입고가 SEND_HISTORY를 남기나 → 지금은 앱(mes-plus2) 기준 |
-| 3 | 게임 이름 (가칭 TERM DROP — `pack.json` `brand.title`, `index.html` og 제목, `manifest.webmanifest`, `scripts/og-card.html` 함께 바꿔야 함) |
+| 3 | 게임 이름 (가칭 TERM DROP — `pack.json` `brand.title`, `index.html` og 제목, `manifest.webmanifest`, `scripts/og-card.html`·`scripts/itch-cover.html`, itch.io 페이지 제목 함께 바꿔야 함) |
 | 4 | 카드에 "IS DB"·"예: SAP CPI" 서술 여부 (회사마다 다름) |
 | 5 | 무료/정식 나눔 (1~2바퀴 무료, 사건·수료증·영문 정식 등) — 판매처 정한 뒤 |
 
@@ -152,6 +154,7 @@ public/
 scripts/
   validate-content.ts · sync-lab.ts(연결 코드 BRIDGE 포함)
   og-card.html · app-icon.html  ← 그림 원본 (dev 서버에서 열어 Playwright로 찍음)
+  itch-cover.html               ← itch.io 표지 원본 630×500 (한·영, 8-2 명령으로 찍음. PNG는 저장소에 안 둠)
 src/
   core/         게임 규칙 (순수 TS, 브라우저 모름): 문제 생성(node-questions·question-factory), 덱, 판정, 상태, 등급, lab-link, progress
   content-loader/  Zod 검증(schema) + 교차 검사(check-map, lab-schema) + 팩 묶음
@@ -166,6 +169,8 @@ tests/          23파일 229개 · real-packs.ts(실제 팩 읽기 도우미)
 의존 방향: ui·render·audio·platform·content-loader → core. core는 아무것도 import하지 않음.
 
 ## 7. 저장 키 (localStorage, 브라우저마다 따로)
+
+> 사이트(도메인)마다도 따로: Vercel · itch.io(itch의 게임 전용 CDN 도메인) · localhost 기록은 서로 공유되지 않음
 
 | 키 | 내용 | 초기화 ↺ 대상? |
 |---|---|:---:|
@@ -190,6 +195,8 @@ Plan 문서 → (Design) → 구현 → 테스트 → **Playwright로 화면 확
 | `pnpm validate:content` | 팩 검증 (해설에 정답, 관계 문제, 빈 판, 지도, 실습장 대조, 글꼴 범위) |
 | `pnpm sync:lab` | mes-plus2 → 실습장 사본 + 연결 코드 (원본 `Desktop/mes-plus2/index.html`) |
 | `pnpm build` → `pnpm exec vite preview --port 5194` | 배포 빌드 확인 (오프라인 도우미는 여기서만 동작) |
+| itch ZIP (PowerShell) | `pnpm build` 뒤 `Push-Location dist; & "$env:SystemRoot\System32\tar.exe" -a -cf <zip경로> *; Pop-Location` → 목록이 `assets/…`(슬래시)인지 확인. `index.html`이 ZIP 맨 위 |
+| itch 표지 | `"$LOCALAPPDATA/ms-playwright/chromium-1243/chrome-win64/chrome.exe" --headless=new --hide-scrollbars --force-device-scale-factor=1 --window-size=630,500 --screenshot=<png경로> "file:///<프로젝트 절대경로>/scripts/itch-cover.html"` (Playwright MCP가 다른 세션에 잡혀 있을 때도 됨) |
 | PDCA 상태 | `CLAUDE_PROJECT_DIR="$(pwd -W)" node -e "require('C:/Users/jooladen/.claude/plugins/cache/bkit-marketplace/bkit/2.1.41/lib/pdca/status-core.js').updatePdcaStatus('<기능>','check',{matchRate:100,analysisDoc:'docs/03-analysis/<기능>.analysis.md'})"` |
 
 ### 8-3. 확인 방법 (실제로 쓴 것)
@@ -224,6 +231,11 @@ Plan 문서 → (Design) → 구현 → 테스트 → **Playwright로 화면 확
 | Zod `trim()`이 "Prev button: " 끝 공백을 지움 | 그런 필드는 trim 없이 |
 | 실습장은 load 뒤에도 그려서 휴대폰 `#S3` 스크롤이 덜 감 | 연결 코드가 0.7초 뒤 한 번 더 맞춤 |
 | Vercel 무료 = 비상업 | 광고·후원 붙이기 전 요금제 확인 |
+| PowerShell 5.1 `Compress-Archive`가 ZIP 안 경로를 `assets\…`(역슬래시)로 넣음 | 리눅스 서버(itch 등)에서 파일을 못 찾을 수 있음 → Windows `tar.exe -a -cf`로 압축 (8-2) |
+| itch.io 파일 업로드가 "Please verify your email address"로 막힘 (표지는 됨) | 가입 메일(`postmaster@itch.io`) 인증 링크를 준이 누른 뒤 새로 고침·재업로드 |
+| itch 저장 후 "No file provided to embed" | ZIP 업로드 + 파일 아래 "This file will be played in the browser" 체크가 둘 다 있어야 함 |
+| itch 태그 칸에 "MES" 입력 → 자동완성이 `minigames`로 바꿈 / 목록 맨 위가 `no-ai` | 태그는 넣은 뒤 화면으로 확인, 목록 열린 채 Enter 금지 |
+| itch "Mobile friendly" 체크 시 아래에 Orientation 줄이 생겨 좌표 클릭이 밀림 | 체크마다 화면 다시 보고 클릭 |
 
 ## 10. 참고 자료 위치
 
