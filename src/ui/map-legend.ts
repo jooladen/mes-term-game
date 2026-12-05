@@ -20,8 +20,22 @@ const ROWS: readonly { mark: string | MessageKey; text: MessageKey; markClass: s
 
 const isKey = (mark: string): mark is MessageKey => /^[a-z]+\.[a-zA-Z]+$/.test(mark);
 
-/** 범례 상자 — 머리줄과 지도 사이에 끼운다 (덮지 않아 휴대폰에서도 겹치지 않음) */
-export function legendBox(onClose: () => void): HTMLElement {
+/** 처음 온 사람용 30초 안내 — 3단계 + 바로 한 판 (Design first-steps 1장) */
+function introSection(onTry: () => void): HTMLElement {
+  const steps = (["intro.step1", "intro.step2", "intro.step3"] as const).map((key, index) =>
+    el("li", "flex gap-2 text-xs leading-snug", "", [el("span", "flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-500 text-[11px] font-black text-white", String(index + 1)), el("span", "", t(key))]),
+  );
+  const section = el("div", "mb-3 border-b border-slate-200 pb-3 dark:border-slate-700", "", [
+    el("p", "text-sm font-extrabold", t("intro.title")),
+    el("ol", "mt-2 flex flex-col gap-1.5", "", steps),
+    button(t("intro.try"), onTry, "mt-2.5 w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-bold text-white hover:bg-sky-500"),
+  ]);
+  section.dataset.intro = "true";
+  return section;
+}
+
+/** 범례 상자 — 머리줄과 지도 사이에 끼운다 (덮지 않아 휴대폰에서도 겹치지 않음). onTry가 있으면 맨 위에 처음 안내 */
+export function legendBox(onClose: () => void, onTry?: () => void): HTMLElement {
   // 왼쪽 칸은 폭 고정, 표시는 글 길이만큼 (색 배경이 칸 전체로 늘어나지 않게)
   const rows = ROWS.map(({ mark, text, markClass }) =>
     el("div", "flex items-baseline gap-2", "", [
@@ -29,7 +43,8 @@ export function legendBox(onClose: () => void): HTMLElement {
       el("span", "text-xs leading-snug", t(text)),
     ]),
   );
-  const box = el("div", "panel-pop mt-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/70 sm:p-3", "", [
+  const box = el("div", "panel-pop break-keep mt-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/70 sm:p-3", "", [
+    ...(onTry ? [introSection(onTry)] : []),
     el("p", "mb-1.5 text-sm font-extrabold", t("legend.title")),
     el("div", "flex flex-col gap-1", "", rows),
     button(t("legend.close"), onClose, "mt-2.5 w-full rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-bold hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600"),
@@ -77,15 +92,15 @@ export function resetControl(slot: HTMLElement, onConfirm: () => void): HTMLElem
   return toggle;
 }
 
-/** "?" 버튼 + 범례 자리 — open이면 처음부터 열린 채로 */
-export function legendToggle(slot: HTMLElement, open: boolean): HTMLElement {
+/** "?" 버튼 + 범례 자리 — open이면 처음부터 열린 채로. 처음 방문(open)일 때만 맨 위에 30초 안내 + 바로 한 판(onTry) */
+export function legendToggle(slot: HTMLElement, open: boolean, onTry?: () => void): HTMLElement {
   const toggle = button("?", () => show(!slot.hasChildNodes()), HEAD_BUTTON);
   toggle.setAttribute("aria-label", t("map.legend"));
   toggle.title = t("map.legend");
-  function show(next: boolean): void {
-    slot.replaceChildren(...(next ? [legendBox(() => show(false))] : []));
+  function show(next: boolean, intro = false): void {
+    slot.replaceChildren(...(next ? [legendBox(() => show(false), intro ? onTry : undefined)] : []));
     toggle.setAttribute("aria-expanded", String(next));
   }
-  show(open);
+  show(open, open);
   return toggle;
 }

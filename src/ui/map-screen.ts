@@ -267,7 +267,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
       // 좁은 화면(320)에서 버튼 4개가 넘치지 않게 줄바꿈 허용
       el("div", "flex flex-wrap items-center justify-end gap-1.5", "", [
         ...(view.labUrl ? [labButton(view.labUrl)] : []),
-        legendToggle(legendSlot, view.legendOpen),
+        legendToggle(legendSlot, view.legendOpen, handlers.onNext),
         resetControl(resetSlot, handlers.onReset),
         button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
       ]),
