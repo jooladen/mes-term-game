@@ -7,13 +7,21 @@
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex items-center justify-center select-none">
-    <main class="w-[480px]">
-      <header class="flex items-center justify-between gap-3 py-2 text-sm">
+    <!-- 폭 480 이상(PC)은 그대로, 휴대폰은 화면 폭에 맞춰 줄어든다 (Design mobile-fit 1장) -->
+    <main class="w-full max-w-[480px] px-2 sm:px-0">
+      <header class="flex items-center justify-between gap-2 py-2 text-xs sm:gap-3 sm:text-sm">
         <!-- 판 제목은 남는 폭만 쓰고 잘린다. 점수 묶음은 줄바꿈 없이 고정 (dev-core 긴 판 제목에서 깨짐 발견) -->
         <div id="hud-stage" class="min-w-0 flex-1 font-bold truncate"></div>
-        <div class="flex shrink-0 items-center gap-3 whitespace-nowrap tabular-nums">
+        <div class="flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums sm:gap-3">
+          <!-- 터치 기기에만 보이는 일시정지 (키보드 P·Esc 대신, Design mobile-fit 3장) -->
+          <button
+            id="pause-btn"
+            type="button"
+            class="hidden rounded-lg px-2 py-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 touch:inline-flex"
+          ></button>
           <span><span id="hud-score-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-score">0</b></span>
-          <span><span id="hud-best-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-best">0</b></span>
+          <!-- 폭 360 미만(작은 휴대폰)은 판 제목 자리를 위해 최고 점수를 숨김 -->
+          <span class="max-[359px]:hidden"><span id="hud-best-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-best">0</b></span>
           <span><span id="hud-combo-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-combo">0</b></span>
           <button
             id="sfx-toggle"
@@ -33,8 +41,9 @@
         </div>
       </header>
       <div class="relative">
-        <canvas id="game" class="block w-[480px] h-[640px] rounded-xl shadow-lg"></canvas>
-        <div id="overlay" class="absolute inset-0 hidden items-center justify-center p-4 bg-slate-900/40 rounded-xl"></div>
+        <!-- 내부 좌표는 480×640 그대로, 보여 주는 크기만 폭에 맞춤. touch-manipulation = 두 번 탭 확대·지연 없음 -->
+        <canvas id="game" class="block h-auto w-full aspect-[3/4] touch-manipulation rounded-xl shadow-lg"></canvas>
+        <div id="overlay" class="absolute inset-0 hidden items-center justify-center p-2 sm:p-4 bg-slate-900/40 rounded-xl"></div>
       </div>
     </main>
     <script type="module" src="./src/main.ts"></script>

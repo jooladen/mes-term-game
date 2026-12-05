@@ -29,6 +29,8 @@
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* 손가락으로 누르는 기기(휴대폰·태블릿)에서만 — 마우스 PC에는 영향 없음 (Design mobile-fit 2장) */
+@custom-variant touch (@media (pointer: coarse));
 
 @theme {
   --font-sans: "Pretendard", "Malgun Gothic", system-ui, sans-serif;

@@ -17,7 +17,8 @@ export const FEEDBACK_MS = { correct: 400, wrong: 1200 } as const;
 export const REQUEUE_GAP = { min: 2, max: 5 } as const;
 export const COUNTDOWN_MS = 3000;
 
-export const MIN_VIEWPORT = { width: 560, height: 640 } as const;
+/** 이보다 작으면 "창을 키워 주세요". 휴대폰 세로(폭 320~)는 게임판을 줄여 보여 준다 (Design mobile-fit 2장) */
+export const MIN_VIEWPORT = { width: 320, height: 480 } as const;
 
 export const MS_PER_SECOND = 1000;
 

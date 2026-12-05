@@ -82,6 +82,7 @@ export class GameApp {
       onToggleTheme: () => (this.theme = toggleTheme(this.theme, storage)),
       onToggleSfx: () => this.toggleSound("sfx"),
       onToggleBgm: () => this.toggleSound("bgm"),
+      onTogglePause: () => this.handleUi("togglePause"),
     });
     this.applySelection();
   }
@@ -275,7 +276,7 @@ export class GameApp {
     this.renderer.render({ state: this.state, theme: this.theme, effects: this.effects, motionScale: this.motionScale, nowMs: now, ...(idle ? { attract: this.attract } : {}) });
     const { sfx, bgm } = this.sound.enabled;
     const best = this.round.kind === "stage" ? Math.max(this.session.readBest(), this.state.score) : this.state.score;
-    this.hud.update({ state: this.state, best, theme: this.theme, sfx, bgm });
+    this.hud.update({ state: this.state, best, theme: this.theme, sfx, bgm, playing: this.phase === "playing" });
     this.syncView();
     requestAnimationFrame((next) => this.frame(next));
   }

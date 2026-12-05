@@ -15,7 +15,11 @@ export type HudHandlers = {
   onToggleTheme: () => void;
   onToggleSfx: () => void;
   onToggleBgm: () => void;
+  /** 터치 기기의 ⏸ 버튼 — 플레이 중 일시정지/계속 */
+  onTogglePause: () => void;
 };
+
+const PAUSE_ICON = { pause: "⏸", resume: "▶" } as const;
 
 export type HudView = {
   state: GameState;
@@ -23,6 +27,8 @@ export type HudView = {
   theme: Theme;
   sfx: boolean;
   bgm: boolean;
+  /** 판 플레이 중인가 (⏸ 버튼 활성) */
+  playing: boolean;
 };
 
 function bindButton(id: string, labelKey: MessageKey, onClick: () => void): HTMLButtonElement {
@@ -45,6 +51,7 @@ export class Hud {
   private readonly themeButton: HTMLButtonElement;
   private readonly sfxButton: HTMLButtonElement;
   private readonly bgmButton: HTMLButtonElement;
+  private readonly pauseButton: HTMLButtonElement;
 
   private readonly stage = requireElement("hud-stage");
 
@@ -56,6 +63,7 @@ export class Hud {
     this.themeButton = bindButton("theme-toggle", "hud.theme", handlers.onToggleTheme);
     this.sfxButton = bindButton("sfx-toggle", "hud.sfx", handlers.onToggleSfx);
     this.bgmButton = bindButton("bgm-toggle", "hud.bgm", handlers.onToggleBgm);
+    this.pauseButton = bindButton("pause-btn", "hud.pause", handlers.onTogglePause);
   }
 
   /** 타이틀에서 팩·판을 바꾸면 상단 제목도 바뀐다 */
@@ -71,6 +79,10 @@ export class Hud {
     this.sfxButton.textContent = view.sfx ? SFX_ICON.on : SFX_ICON.off;
     this.sfxButton.dataset.off = String(!view.sfx);
     this.bgmButton.textContent = BGM_ICON;
+    this.pauseButton.textContent = view.state.status === "paused" ? PAUSE_ICON.resume : PAUSE_ICON.pause;
+    // 플레이 중이 아닐 때(지도·결과)는 누를 일이 없으므로 흐리게
+    this.pauseButton.disabled = !view.playing;
+    this.pauseButton.classList.toggle("opacity-40", !view.playing);
     this.bgmButton.dataset.off = String(!view.bgm);
     this.sfxButton.setAttribute("aria-pressed", String(view.sfx));
     this.bgmButton.setAttribute("aria-pressed", String(view.bgm));

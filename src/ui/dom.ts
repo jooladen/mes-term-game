@@ -6,7 +6,8 @@ import { t, type MessageKey } from "./i18n";
 // 오버레이 화면 빌더 — 데이터는 textContent로만 넣는다 (innerHTML 미사용)
 
 const PANEL =
-  "w-full max-h-full overflow-y-auto rounded-2xl bg-white/95 p-6 text-slate-900 shadow-2xl " +
+  // overflow-x-hidden: 등급 도장이 3배 크기에서 내려앉는 동안 가로 스크롤바가 생기지 않게 (폭 320에서 발견)
+  "w-full max-h-full overflow-y-auto overflow-x-hidden rounded-2xl bg-white/95 p-4 sm:p-6 text-slate-900 shadow-2xl " +
   "dark:bg-slate-900/95 dark:text-slate-100";
 const BUTTON =
   "mt-4 w-full rounded-xl bg-sky-600 px-4 py-3 font-bold text-white hover:bg-sky-500 " +

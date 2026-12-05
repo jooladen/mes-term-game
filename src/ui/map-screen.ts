@@ -80,7 +80,7 @@ function nodeCard(view: MapNodeView, index: number, total: number, isTarget: boo
   card.style.gridColumn = String(col + 1);
   card.append(
     el("div", "text-2xl leading-none", node.icon),
-    el("div", "mt-1 text-xs font-extrabold leading-tight", node.label),
+    el("div", "mt-1 text-[11px] font-extrabold leading-tight break-keep sm:text-xs", node.label),
     el("div", `mt-0.5 text-[11px] tracking-tight ${stars > 0 ? "text-amber-400" : "text-slate-400"}`, starText(stars)),
   );
   if (node.toErp) card.append(el("span", "absolute -right-1 -top-2 text-sm text-amber-400", "★"));
@@ -141,7 +141,8 @@ function incidentList(incidents: MapIncidentView[], handlers: MapHandlers): HTML
 export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   const rows = Math.ceil(view.nodes.length / COLUMNS);
   // 배너가 있다 = 방금 바퀴가 새로 열렸다 → 지도 전체 반짝임
-  const grid = el("div", `relative mt-3 grid grid-cols-4 gap-x-4 gap-y-5 ${view.banner ? "map-shine" : ""}`);
+  // 좁은 화면(휴대폰)은 칸 사이를 좁힌다. 폭 640 이상(sm)은 그대로 (Design mobile-fit 2장)
+  const grid = el("div", `relative mt-3 grid grid-cols-4 gap-x-2 gap-y-5 sm:gap-x-4 ${view.banner ? "map-shine" : ""}`);
   grid.style.gridTemplateRows = `repeat(${rows}, auto)`;
   view.nodes.forEach((item, index) => grid.append(nodeCard(item, index, view.nodes.length, item.node.id === view.tokenAt, handlers)));
   // 오더 토큰 = 🚚 + AUFNR (이 오더번호가 사슬 끝까지 따라간다)
