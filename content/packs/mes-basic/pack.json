@@ -2,11 +2,16 @@
   "id": "mes-basic",
   "title": "MES 기본 용어",
   "version": "0.1.0",
+  "brand": {
+    "title": "TERM DROP",
+    "subtitle": "MES 용어 낙하",
+    "tagline": "떨어지는 용어를 맞는 칸에! 모르면 블록을 눌러 카드로 배우세요."
+  },
   "categories": [
-    { "id": "production", "label": "생산" },
-    { "id": "quality", "label": "품질" },
-    { "id": "maintenance", "label": "설비보전" },
-    { "id": "inventory", "label": "재고" }
+    { "id": "production", "label": "생산", "icon": "⚙️" },
+    { "id": "quality", "label": "품질", "icon": "🔍" },
+    { "id": "maintenance", "label": "설비보전", "icon": "🔧" },
+    { "id": "inventory", "label": "재고", "icon": "📦" }
   ],
   "stages": [
     { "stage": 1, "title": "1판 · 핵심 용어 30" }

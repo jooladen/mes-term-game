@@ -1,5 +1,6 @@
 import type { Grade } from "../core/grade";
 import type { Category, Term } from "../core/types";
+import { labelWithIcon, type ResolvedBrand } from "./branding";
 import { t, type MessageKey } from "./i18n";
 
 // 오버레이 화면 빌더 — 데이터는 textContent로만 넣는다 (innerHTML 미사용)
@@ -60,13 +61,25 @@ const GRADE_COLORS: Record<Grade, string> = {
   C: "text-slate-400 border-slate-400",
 };
 
-export function startScreen(stageTitle: string, onStart: () => void): HTMLElement {
+export type TitleInfo = {
+  brand: ResolvedBrand;
+  stageTitle: string;
+  best: number;
+};
+
+/** 타이틀 화면 — 로고, 부제, 판, 소개, 최고 점수, 시작, 조작법 (Design first-impression 3장) */
+export function startScreen(info: TitleInfo, onStart: () => void): HTMLElement {
+  const bestLine = info.best > 0 ? [el("p", "mt-2 text-sm font-semibold text-amber-500 dark:text-amber-300", t("start.best", { best: info.best }))] : [];
   return panel([
-    el("h1", "text-3xl font-extrabold", t("gameTitle")),
-    el("p", "mt-1 text-sky-600 dark:text-sky-400 font-semibold", stageTitle),
-    el("p", "mt-4 leading-relaxed", t("start.lead")),
-    el("p", "mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed", t("start.controls")),
+    el("div", "text-center", "", [
+      el("h1", "logo-title text-5xl font-black tracking-tight", info.brand.title),
+      el("p", "mt-1 text-lg font-bold text-slate-700 dark:text-slate-200", info.brand.subtitle),
+      el("p", "mt-2 inline-block rounded-full bg-sky-100 px-3 py-0.5 text-sm font-semibold text-sky-700 dark:bg-sky-900/50 dark:text-sky-300", info.stageTitle),
+      ...bestLine,
+    ]),
+    el("p", "mt-5 text-center leading-relaxed", info.brand.tagline),
     button(t("start.button"), onStart),
+    el("p", "mt-4 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed", t("start.controls")),
   ]);
 }
 
@@ -83,7 +96,7 @@ export function cardScreen(
   onClose: () => void,
   note = "",
 ): HTMLElement {
-  const category = categories.find((item) => item.id === term.category)?.label ?? term.category;
+  const category = labelWithIcon(categories.find((item) => item.id === term.category), term.category);
   const noteNodes = note
     ? [el("p", "mb-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", note)]
     : [];

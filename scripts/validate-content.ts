@@ -29,5 +29,21 @@ for (const { stage, title } of loaded.pack.stages) {
   issues.forEach((issue) => console.log(`  [${issue.termId}] ${issue.kind}: ${issue.reason}`));
 }
 
+// 내장 글꼴(Pretendard 2,350자 subset = KS X 1001) 밖의 한글은 대체 글꼴로 보인다 — 안내만, 실패는 아님
+const EUC_KR_HANGUL_FIRST = 0xb0;
+const EUC_KR_HANGUL_LAST = 0xc8;
+const EUC_KR_TRAIL_FIRST = 0xa1;
+const EUC_KR_TRAIL_LAST = 0xfe;
+const decoder = new TextDecoder("euc-kr");
+const covered = new Set<string>();
+for (let lead = EUC_KR_HANGUL_FIRST; lead <= EUC_KR_HANGUL_LAST; lead++) {
+  for (let trail = EUC_KR_TRAIL_FIRST; trail <= EUC_KR_TRAIL_LAST; trail++) {
+    covered.add(decoder.decode(new Uint8Array([lead, trail])));
+  }
+}
+const allText = readFileSync(resolve(packDir, "pack.json"), "utf8") + readFileSync(resolve(packDir, "terms.json"), "utf8");
+const outside = [...new Set(allText.match(/[가-힣]/g) ?? [])].filter((char) => !covered.has(char));
+console.log(outside.length === 0 ? "✓ 글꼴: 모든 한글이 내장 글꼴 범위 안" : `ℹ 글꼴 범위 밖 한글 ${outside.length}자 (대체 글꼴로 표시): ${outside.join("")}`);
+
 if (warningCount > 0) process.exit(1);
 console.log(`✓ ${packId}: 검증 통과`);

@@ -19,26 +19,20 @@ import {
   updateEffects,
   type Effects,
 } from "./render/effects";
+import { createAttract, updateAttract, type AttractBlock } from "./render/attract";
 import { CANVAS, hitTest } from "./render/layout";
-import {
-  cardScreen,
-  endScreen,
-  pauseScreen,
-  showOverlay,
-  startScreen,
-  tooSmallScreen,
-  type EndSummary,
-} from "./ui/dom";
+import { categoryIcons, resolveBrand, type ResolvedBrand } from "./ui/branding";
+import { showOverlay, type EndSummary } from "./ui/dom";
+import { preloadFonts } from "./ui/fonts";
 import { Hud } from "./ui/hud";
 import { promptTemplates, t } from "./ui/i18n";
+import { buildOverlay, viewKeyFor, type Phase } from "./ui/overlay-views";
 import { applyTheme, loadTheme, toggleTheme } from "./ui/theme";
 
 /** 탭 복귀 등으로 프레임 간격이 크게 벌어져도 블록이 순간이동하지 않게 자른다 */
 const MAX_FRAME_MS = 100;
 /** 키를 누르고 있을 때 착지·카드 명령이 연달아 들어가지 않게 반복 입력을 막는다 */
 const NO_REPEAT_COMMANDS: ReadonlySet<Command["type"]> = new Set(["drop", "choose", "openCard"]);
-
-type Phase = "start" | "playing" | "ended";
 
 /** 배경음악이 흐르는 상태 — 일시정지·카드·종료에서는 멈춘다 */
 const MUSIC_STATUSES: ReadonlySet<GameState["status"]> = new Set(["countdown", "falling", "resolving"]);
@@ -70,6 +64,9 @@ export class GameApp {
   private readonly sound: SoundEngine;
   /** 움직임 줄이기 설정이면 파편·꽃가루를 줄이고 흔들림을 끈다 */
   private readonly motionScale: number;
+  private readonly brand: ResolvedBrand;
+  private readonly attractLabels: string[];
+  private attract: AttractBlock[];
 
   private theme: Theme;
   private phase: Phase = "start";
@@ -86,17 +83,20 @@ export class GameApp {
   constructor(private readonly options: AppOptions) {
     const { pack, terms, stage, storage, canvas } = options;
     this.mode = options.mode ?? classicFall;
-    this.renderer = new CanvasRenderer(canvas, {
-      classify: t("badge.classify"),
-      input: t("badge.input"),
-      output: t("badge.output"),
-    });
+    this.renderer = new CanvasRenderer(
+      canvas,
+      { classify: t("badge.classify"), input: t("badge.input"), output: t("badge.output") },
+      categoryIcons(pack.categories),
+    );
+    this.brand = resolveBrand(pack, { title: t("gameTitle"), tagline: t("start.lead") });
     this.sound = new SoundEngine({
       sfx: storage.get(STORAGE_KEYS.sfx) !== "off",
       bgm: storage.get(STORAGE_KEYS.bgm) !== "off",
     });
     this.motionScale = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? REDUCED_MOTION_SCALE : 1;
     this.stageTerms = termsForStage(terms, stage);
+    this.attractLabels = this.stageTerms.map((term) => term.name);
+    this.attract = createAttract(this.attractLabels, Math.random);
     this.stageTitle = pack.stages.find((item) => item.stage === stage)?.title ?? "";
     this.bestKey = STORAGE_KEYS.best(pack.id, stage);
     this.termById = new Map(terms.map((term) => [term.id, term]));
@@ -120,6 +120,9 @@ export class GameApp {
 
   run(): void {
     applyTheme(this.theme);
+    document.title = `${this.brand.title} · ${this.brand.subtitle}`;
+    // Canvas 글자도 내장 글꼴로 보이도록 팩·화면 문구의 글자를 미리 내려받는다
+    preloadFonts([JSON.stringify(this.options.pack), JSON.stringify(this.stageTerms), this.brand.tagline]);
     this.bindEvents();
     this.checkViewport();
     this.lastFrame = performance.now();
@@ -184,43 +187,24 @@ export class GameApp {
     }
   }
 
-  private desiredView(): string {
-    if (this.tooSmall) return "tooSmall";
-    if (this.phase === "start") return "start";
-    if (this.phase === "ended") return this.reviewTermId ? `review:${this.reviewTermId}` : "end";
-    if (this.state.status !== "paused") return "none";
-    return this.state.pause?.reason === "card" ? `card:${this.state.pause.termId ?? ""}` : "pause";
-  }
-
-  private buildView(view: string): HTMLElement | null {
-    const [kind, termId = ""] = view.split(":");
-    const term = this.termById.get(termId);
-    const categories = this.options.pack.categories;
-    switch (kind) {
-      case "tooSmall":
-        return tooSmallScreen(MIN_VIEWPORT.width, MIN_VIEWPORT.height);
-      case "start":
-        return startScreen(this.stageTitle, () => this.startGame());
-      case "end":
-        return this.summary
-          ? endScreen(this.summary, (picked) => (this.reviewTermId = picked.id), () => this.startGame())
-          : null;
-      case "review":
-        return term ? cardScreen(term, categories, () => (this.reviewTermId = null)) : null;
-      case "card":
-        return term ? cardScreen(term, categories, () => this.send({ type: "closeCard" }), t("card.hintNote")) : null;
-      case "pause":
-        return pauseScreen(() => this.send({ type: "resume" }));
-      default:
-        return null;
-    }
-  }
-
   private syncView(): void {
-    const view = this.desiredView();
+    const view = viewKeyFor({ tooSmall: this.tooSmall, phase: this.phase, reviewTermId: this.reviewTermId, state: this.state });
     if (view === this.currentView) return;
     this.currentView = view;
-    showOverlay(this.options.overlay, this.buildView(view));
+    showOverlay(
+      this.options.overlay,
+      buildOverlay(view, {
+        termById: this.termById,
+        categories: this.options.pack.categories,
+        summary: this.summary,
+        title: { brand: this.brand, stageTitle: this.stageTitle, best: this.readBest() },
+        onStart: () => this.startGame(),
+        onReview: (termId) => (this.reviewTermId = termId),
+        onCloseReview: () => (this.reviewTermId = null),
+        onCloseCard: () => this.send({ type: "closeCard" }),
+        onResume: () => this.send({ type: "resume" }),
+      }),
+    );
   }
 
   private checkViewport(): void {
@@ -271,8 +255,16 @@ export class GameApp {
       if (this.state.status === "stageClear" || this.state.status === "gameOver") this.finishGame();
     }
     this.effects = updateEffects(this.effects, dt);
+    if (this.phase === "start") this.attract = updateAttract(this.attract, dt, this.attractLabels, Math.random);
     this.sound.updateBgm(this.phase === "playing" && MUSIC_STATUSES.has(this.state.status), this.state.speedMultiplier);
-    this.renderer.render({ state: this.state, theme: this.theme, effects: this.effects, motionScale: this.motionScale, nowMs: now });
+    this.renderer.render({
+      state: this.state,
+      theme: this.theme,
+      effects: this.effects,
+      motionScale: this.motionScale,
+      nowMs: now,
+      ...(this.phase === "start" ? { attract: this.attract } : {}),
+    });
     const { sfx, bgm } = this.sound.enabled;
     this.hud.update({ state: this.state, best: Math.max(this.readBest(), this.state.score), theme: this.theme, sfx, bgm });
     this.syncView();

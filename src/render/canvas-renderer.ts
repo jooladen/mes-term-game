@@ -1,5 +1,6 @@
 import { COUNTDOWN_MS, FEEDBACK_MS, LANE_COUNT, MS_PER_SECOND } from "../core/constants";
 import type { GameState, QuestionKind, Theme } from "../core/types";
+import { ATTRACT_ALPHA, attractRect, type AttractBlock } from "./attract";
 import { SQUASH_LIFE_MS, drawEffects, type Effects } from "./effects";
 import { BLOCK_PADDING, CANVAS, FIELD_HEIGHT, LABEL_AREA_HEIGHT, LANE_WIDTH, ROW_HEIGHT, blockRect } from "./layout";
 import { PALETTES, type Palette } from "./palette";
@@ -27,7 +28,12 @@ export type RenderFrame = {
   effects: Effects;
   motionScale: number;
   nowMs: number;
+  /** 시작 화면일 때만 — 배경에 떠다니는 용어 블록 */
+  attract?: readonly AttractBlock[];
 };
+
+const ICON_FONT_PX = 18;
+const ICON_OFFSET_Y = 18;
 
 export class CanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D;
@@ -37,6 +43,8 @@ export class CanvasRenderer {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly badgeLabels: Record<QuestionKind, string>,
+    /** 보기 문구(분류 라벨) → 아이콘. 분류 문제에서만 칸에 아이콘이 붙는다 */
+    private readonly choiceIcons: ReadonlyMap<string, string> = new Map(),
   ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D를 사용할 수 없습니다");
@@ -63,6 +71,7 @@ export class CanvasRenderer {
     const ctx = this.ctx;
     ctx.save();
     this.drawBackground(palette, nowMs);
+    if (frame.attract) this.drawAttract(frame.attract, palette);
     ctx.translate(this.shakeOffset(state, frame.motionScale), 0);
     this.drawLanes(state, palette);
     this.drawFloor(palette);
@@ -173,10 +182,40 @@ export class CanvasRenderer {
       ctx.fillText(String(lane + 1), x + 12, top + 12);
       const choice = choices[lane];
       if (!choice) continue;
+      const icon = this.choiceIcons.get(choice);
+      if (icon) {
+        ctx.font = `${ICON_FONT_PX}px ${FONT_FAMILY}`;
+        ctx.fillText(icon, x + width / 2, top + ICON_OFFSET_Y);
+      }
       ctx.fillStyle = palette.labelText;
       ctx.font = `600 ${LABEL_FONT_PX}px ${FONT_FAMILY}`;
-      drawCenteredLines(ctx, wrapText(ctx, choice, width - 12, LABEL_MAX_LINES), x + width / 2, top + height / 2 + 4, LABEL_FONT_PX);
+      const textCenterY = icon ? top + height / 2 + 14 : top + height / 2 + 4;
+      drawCenteredLines(ctx, wrapText(ctx, choice, width - 12, LABEL_MAX_LINES), x + width / 2, textCenterY, LABEL_FONT_PX);
     }
+  }
+
+  /** 시작 화면 배경 — 게임 블록과 같은 모양을 흐리게 */
+  private drawAttract(blocks: readonly AttractBlock[], palette: Palette): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = ATTRACT_ALPHA;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const block of blocks) {
+      const rect = attractRect(block);
+      const gradient = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.height);
+      gradient.addColorStop(0, palette.blockTop);
+      gradient.addColorStop(1, palette.blockBottom);
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 12);
+      ctx.fill();
+      ctx.fillStyle = palette.blockText;
+      ctx.font = `800 ${BLOCK_FONT_PX}px ${FONT_FAMILY}`;
+      const lines = wrapText(ctx, block.label, rect.width - 10, BLOCK_MAX_LINES);
+      drawCenteredLines(ctx, lines, rect.x + rect.width / 2, rect.y + rect.height / 2, BLOCK_FONT_PX);
+    }
+    ctx.restore();
   }
 
   private drawBlock(state: GameState, palette: Palette, effects: Effects): void {

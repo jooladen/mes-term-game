@@ -57,6 +57,16 @@
 - [x] 설계 대비 분석 100% → `docs/03-analysis/game-polish.analysis.md`
 - [ ] 준이 직접 들어 보고 소리 판정 (음색·볼륨)
 
+## v0.3-A first-impression — 통과 기준: 첫 5초에 게임으로 보임 + 분석 100%
+
+- [x] 타이틀 화면: "TERM DROP" 로고(가칭) + 부제 + 최고 점수 + 배경에 떠다니는 용어 블록
+- [x] 분류 칸 아이콘 (⚙️ 생산 · 🔍 품질 · 🔧 설비보전 · 📦 재고), 카드 소속에도 아이콘
+- [x] 글꼴 내장 (Pretendard 3굵기, OFL 고지 포함)
+- [x] 재사용 1단계: 게임 이름·부제·소개·아이콘을 `pack.json`에서 읽음 → 새 팩 = 새 게임
+- [x] 설계 대비 분석 100% → `docs/03-analysis/first-impression.analysis.md`
+- [ ] 게임 이름 확정 (준) — `pack.json`의 `brand.title`만 바꾸면 됨
+- [ ] 재사용 2단계: `audio/`·`render/effects` 분리 — 두 번째 게임을 만들 때
+
 ## v0.3 여러 판 + 학습 보조 — 통과 기준: 3판까지 끊김 없이 진행
 
 - [ ] **MES3 용어로 1판 교체** (준이 용어 정리 후 전달) ← 준 우선순위 1

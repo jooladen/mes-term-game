@@ -3,6 +3,15 @@
 export type Category = {
   id: string;
   label: string;
+  /** 분류 아이콘 (이모지 1개). 없으면 글자만 표시 */
+  icon?: string | undefined;
+};
+
+/** 팩이 정하는 게임 겉모습 — 새 팩 = 새 게임 (Design first-impression 1장) */
+export type Brand = {
+  title?: string | undefined;
+  subtitle?: string | undefined;
+  tagline?: string | undefined;
 };
 
 export type StageInfo = {
@@ -14,6 +23,7 @@ export type Pack = {
   id: string;
   title: string;
   version: string;
+  brand?: Brand | undefined;
   categories: Category[];
   stages: StageInfo[];
 };

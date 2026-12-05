@@ -2,12 +2,19 @@ import * as z from "zod";
 
 const nonEmpty = z.string().trim().min(1);
 
-export const categorySchema = z.object({ id: nonEmpty, label: nonEmpty });
+export const categorySchema = z.object({ id: nonEmpty, label: nonEmpty, icon: nonEmpty.optional() });
+
+export const brandSchema = z.object({
+  title: nonEmpty.optional(),
+  subtitle: nonEmpty.optional(),
+  tagline: nonEmpty.optional(),
+});
 
 export const packSchema = z.object({
   id: nonEmpty,
   title: nonEmpty,
   version: nonEmpty,
+  brand: brandSchema.optional(),
   categories: z.array(categorySchema),
   stages: z.array(z.object({ stage: z.number().int().positive(), title: nonEmpty })).min(1),
 });

@@ -17,6 +17,7 @@
   "start.lead": "떨어지는 용어를 맞는 칸에 넣으세요. 블록을 누르면 인물 카드가 나옵니다.",
   "start.controls": "← → 칸 이동 · ↓/Space 내리기 · 1~4 칸 바로 선택 · C 카드 · P 일시정지 · 아래 칸 클릭으로도 선택 · 블록 클릭 = 카드",
   "start.button": "시작 (Enter)",
+  "start.best": "🏆 최고 {best}",
   "card.category": "소속",
   "card.does": "하는 일",
   "card.output": "Output",
