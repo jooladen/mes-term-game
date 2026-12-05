@@ -36,7 +36,7 @@
 |---|---|
 | 플레이 | https://mes-term-game.vercel.app — **v0.8.0까지 배포됨** (2026-12-05, 배포 JS가 로컬 빌드와 같은 것 확인, og.png·manifest·sw.js 200) |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
-| itch.io | https://jooladen.itch.io/term-drop — **DRAFT(준만 보임)**. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html` |
+| itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html` |
 | 로컬 | `pnpm dev --port 5193 --strictPort --bypass-lock` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
 | 테스트 | **229개 통과** (파일 23개) · typecheck·validate·build 0 에러 |
 | 커밋 | 이 문서 갱신 직전까지 72개 (`836bf71`). 최신은 `git log --oneline -5` |
@@ -121,7 +121,7 @@ TERM DROP                         [🧪] [?] [↺] [📖 n/84]   ← 실습장(�
 3. **실제 휴대폰 확인**: 한 판 플레이 · "홈 화면에 추가" 아이콘(TD) · 카톡에 링크 붙여 미리보기 카드(카톡이 옛 미리보기를 캐시할 수 있음) · 영문(EN) → 🧪 → 크롬 "영어로 번역" 후 S0·S2 눌러 화면 깨짐 여부
 4. **영어 감수** (특히 Chaksu, 회의 대사 영문)
 5. 판매 경로 결정 (0-1장)
-6. **itch.io 공개 전환**: 먼저 휴대폰으로 Secret URL(편집 화면 위 DRAFT 옆) 한 판 → 편집 → Visibility **Public** → Save. 높이 720이 화면보다 크면 640으로
+6. **itch.io 휴대폰 확인** (공개는 2026-12-06 완료): https://jooladen.itch.io/term-drop 에서 한 판 끝까지. 높이 720이 화면보다 크면 편집 → Viewport 640으로
 
 ### 4-2. 앨리가 바로 할 수 있는 것 (준 "진행" 필요)
 1. **정리(먼저 권장)**: `src/ui/map-screen.ts` 299 · `src/app.ts` 298 · `src/map-mode.ts` 295줄 → 지도 머리줄(🧪 ? ↺ 📖 + 실력 줄)을 `src/ui/map-header.ts`로 분리. 다음 기능을 넣으면 300줄 기준을 넘음
