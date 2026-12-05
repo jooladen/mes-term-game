@@ -108,7 +108,7 @@
       "id": "btn-receive",
       "label": "S2 수신",
       "icon": "📥",
-      "system": "IS",
+      "system": "MES",
       "flow": "receive",
       "holds": "IF_PROD_ORDER (CONFIRM_YN = N) + RECEIVE_HISTORY",
       "needs": [

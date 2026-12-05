@@ -2,13 +2,14 @@ import { MAX_STARS } from "../core/constants";
 import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
+import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
 
 // 공장 지도 첫 화면 (Design factory-map 1·4장) — 지도 한 장 + "▶ 다음 칸" 버튼 하나
 
 /** joinNext = 다음 칸과 순서 없는 묶음(준비 3종) → 화살표 대신 "＋", anyOrder = "순서 없음" 꼬리표 */
 export type MapNodeView = { node: ButtonCard; stars: number; alert: boolean; joinNext?: boolean; anyOrder?: boolean };
 export type MapIncidentView = { incident: Incident; solved: boolean };
-export type TokenMove = { fromId: string; toId: string; envelope: boolean };
+export type { TokenMove } from "./map-animate";
 
 export type MapView = {
   brandTitle: string;
@@ -39,12 +40,10 @@ export type MapHandlers = {
   onPractice: () => void;
   onReview: () => void;
   /** 토큰이 달리기 시작할 때 / 봉투가 날아갈 때 — 소리 */
-  onAnimate: (kind: "token" | "envelope") => void;
+  onAnimate: (kind: AnimateKind) => void;
 };
 
 const COLUMNS = 4;
-const TOKEN_MOVE_MS = 600;
-const ENVELOPE_MS = 900;
 
 const SYSTEM_BORDER: Record<SystemTag, string> = {
   ERP: "border-t-amber-500",
@@ -107,7 +106,9 @@ function chainCard(view: MapNodeView, index: number, total: number, isTarget: bo
   card.style.gridRow = String(row + 1);
   card.style.gridColumn = String(col + 1);
   const arrow = arrowTo(index, total);
-  if (arrow) {
+  // ERP 칸에서 MES로 넘어가는 자리 = IS 관문 (Design is-gate 2장)
+  if (view.node.system === "ERP" && (arrow === "▶" || arrow === "◀")) card.append(isGate(arrow));
+  else if (arrow) {
     // 같은 묶음이면 방향 없는 초록 "＋" 동그라미 — 화살표("다음에 이것")로 읽히지 않게
     const look = view.joinNext
       ? "z-30 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-black leading-none text-white shadow"
@@ -115,6 +116,29 @@ function chainCard(view: MapNodeView, index: number, total: number, isTarget: bo
     card.append(el("span", `pointer-events-none absolute ${look} ${ARROW_PLACE[arrow]}`, view.joinNext ? JOIN : arrow));
   }
   return card;
+}
+
+/**
+ * 관문 자리 — 칸 사이 가운데에 폭 18px 세로 알약 (휴대폰 칸 사이 8px → 오른쪽 -13px, sm 16px → -17px).
+ * 세로 가운데: 위 왼쪽(🚚 토큰)·아래 가운데(ERP 이름표)를 피한다
+ */
+const GATE_PLACE: Record<"▶" | "◀", string> = {
+  "▶": "-right-[13px] sm:-right-[17px]",
+  "◀": "-left-[13px] sm:-left-[17px]",
+};
+
+/**
+ * 🔗 IS 관문 — 버튼이 아니라 ERP와 MES 사이 중계 지점 (Design is-gate 2장).
+ * 실습장 원본: "MES는 SAP를 직접 보지 못하고, IS를 거쳐서만 받습니다" — 수신(GET)·송신(POST) 모두 IS를 지난다
+ */
+function isGate(arrow: "▶" | "◀"): HTMLElement {
+  const gate = el("span", `pointer-events-none absolute top-1/2 z-30 flex w-[18px] -translate-y-1/2 flex-col items-center rounded-full bg-violet-500 py-1 text-[9px] font-black leading-tight text-white shadow ${GATE_PLACE[arrow]}`, "", [
+    el("span", "text-[10px] leading-none", "🔗"),
+    el("span", "mt-0.5", "IS"),
+    el("span", "", arrow),
+  ]);
+  gate.dataset.is = "true";
+  return gate;
 }
 
 /** 시스템 이름표 글 — 시스템 이름이라 한·영 같다 (Design system-zones 2장) */
@@ -136,16 +160,18 @@ function baseRow(view: MapView, handlers: MapHandlers): HTMLElement {
   ]);
 }
 
-/** 점선 구역이 있는 시스템 — 색은 칸 윗줄(SYSTEM_BORDER)과 같다. MES는 구역 대신 이름표 */
+/**
+ * 점선 구역이 있는 시스템 — 색은 칸 윗줄(SYSTEM_BORDER)과 같다.
+ * MES는 구역 대신 이름표, IS는 칸이 아니라 관문(isGate) — Design is-gate 2장
+ */
 const ZONES: Partial<Record<SystemTag, { border: string; text: string; label: string }>> = {
   ERP: { border: "border-amber-500", text: "text-amber-600 dark:text-amber-400", label: "🏢 ERP" },
-  IS: { border: "border-violet-400", text: "text-violet-600 dark:text-violet-300", label: "🔗 IS" },
 };
 
 /**
- * ERP 칸(S0)·IS 칸(S2 수신) 둘레의 점선 구역 — 같은 격자 칸에 겹쳐 놓는 장식 (Design system-zones 2장).
- * S0 ▶ S2 ▶ S2 확정 화살표가 ERP → IS → MES 경계를 넘고, ★ 봉투는 ERP 구역(data-erp)으로 돌아온다.
- * 이름표는 아래 가운데 — 위 왼쪽은 🚚 AUFNR 토큰 자리. 휴대폰은 두 점선이 붙지 않게 2px만 바깥으로
+ * ERP 칸(S0) 둘레의 점선 구역 — 같은 격자 칸에 겹쳐 놓는 장식 (Design system-zones 2장).
+ * ★ 봉투는 IS 관문을 거쳐 이 구역(data-erp)으로 돌아온다.
+ * 이름표는 아래 가운데 — 위 왼쪽은 🚚 AUFNR 토큰 자리. 휴대폰은 관문이 들어갈 틈이 남게 2px만 바깥으로
  */
 function systemZone(system: SystemTag, row: number, col: number): HTMLElement | null {
   const style = ZONES[system];
@@ -158,47 +184,6 @@ function systemZone(system: SystemTag, row: number, col: number): HTMLElement | 
   zone.dataset.zone = system;
   if (system === "ERP") zone.dataset.erp = "true";
   return zone;
-}
-
-/** 토큰이 칸 왼쪽 위에 설 때 왼쪽 끝에서 떨어지는 거리 — 오른쪽의 "＋"·▼ 연결과 겹치지 않게 (폭 390 실측) */
-const TOKEN_INSET_PX = 14;
-
-/** anchor "center" = 칸 위 가운데(봉투), "left" = 칸 왼쪽 위(🚚 토큰) */
-function placeAt(container: HTMLElement, mover: HTMLElement, selector: string, anchor: "center" | "left" = "center"): void {
-  const target = container.querySelector<HTMLElement>(selector);
-  if (!target) return;
-  const box = container.getBoundingClientRect();
-  const rect = target.getBoundingClientRect();
-  const x = anchor === "left" ? rect.left + TOKEN_INSET_PX : rect.left + rect.width / 2;
-  mover.style.left = `${x - box.left}px`;
-  mover.style.top = `${rect.top - box.top}px`;
-}
-
-/** 토큰 이동·봉투 비행 — 화면에 붙은 뒤 위치를 재서 움직인다 */
-const nodeSelector = (id: string): string => `[data-node="${id}"]`;
-
-function animate(container: HTMLElement, token: HTMLElement, view: MapView, handlers: MapHandlers): void {
-  requestAnimationFrame(() => {
-    placeAt(container, token, nodeSelector(view.move?.fromId ?? view.tokenAt), "left");
-    if (!view.move) return;
-    const move = view.move;
-    requestAnimationFrame(() => {
-      handlers.onAnimate("token");
-      token.style.transition = `left ${TOKEN_MOVE_MS}ms ease-in-out, top ${TOKEN_MOVE_MS}ms ease-in-out`;
-      placeAt(container, token, nodeSelector(move.toId), "left");
-      if (!move.envelope) return;
-      const envelope = el("span", "pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2 text-2xl", "✉️");
-      container.append(envelope);
-      placeAt(container, envelope, nodeSelector(move.fromId));
-      requestAnimationFrame(() => {
-        handlers.onAnimate("envelope");
-        envelope.style.transition = `left ${ENVELOPE_MS}ms cubic-bezier(0.3, 0, 0.3, 1), top ${ENVELOPE_MS}ms cubic-bezier(0.5, -0.6, 0.5, 1), opacity 300ms ${ENVELOPE_MS}ms`;
-        // ★ = ERP로 보냄 → S0 둘레의 🏢 ERP 구역으로 (Design erp-zone 2장, system-zones 2장)
-        placeAt(container, envelope, "[data-erp]");
-        envelope.style.opacity = "0";
-      });
-    });
-  });
 }
 
 function incidentList(incidents: MapIncidentView[], handlers: MapHandlers): HTMLElement {
@@ -249,7 +234,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
     el("span", "rounded bg-amber-400 px-1 text-[9px] font-black leading-tight text-slate-900 max-[359px]:hidden", "AUFNR"),
   ]);
   field.append(token);
-  animate(field, token, view, handlers);
+  animateMap(field, token, view.tokenAt, view.move, handlers.onAnimate);
 
   return panel([
     el("div", "flex items-center justify-between", "", [
