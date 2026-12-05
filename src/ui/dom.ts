@@ -1,0 +1,131 @@
+import type { Category, Term } from "../core/types";
+import { t, type MessageKey } from "./i18n";
+
+// 오버레이 화면 빌더 — 데이터는 textContent로만 넣는다 (innerHTML 미사용)
+
+const PANEL =
+  "w-full max-h-full overflow-y-auto rounded-2xl bg-white/95 p-6 text-slate-900 shadow-2xl " +
+  "dark:bg-slate-900/95 dark:text-slate-100";
+const BUTTON =
+  "mt-4 w-full rounded-xl bg-sky-600 px-4 py-3 font-bold text-white hover:bg-sky-500 " +
+  "focus:outline-none focus:ring-4 focus:ring-sky-400/50";
+const SUB_BUTTON =
+  "rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 " +
+  "dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600";
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className = "",
+  text = "",
+  children: HTMLElement[] = [],
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  children.forEach((child) => node.append(child));
+  return node;
+}
+
+function button(label: string, onClick: () => void, className = BUTTON): HTMLButtonElement {
+  const node = el("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function panel(children: HTMLElement[]): HTMLElement {
+  return el("div", PANEL, "", children);
+}
+
+export function startScreen(stageTitle: string, onStart: () => void): HTMLElement {
+  return panel([
+    el("h1", "text-3xl font-extrabold", t("gameTitle")),
+    el("p", "mt-1 text-sky-600 dark:text-sky-400 font-semibold", stageTitle),
+    el("p", "mt-4 leading-relaxed", t("start.lead")),
+    el("p", "mt-3 text-sm text-slate-600 dark:text-slate-400 leading-relaxed", t("start.controls")),
+    button(t("start.button"), onStart),
+  ]);
+}
+
+function cardRow(labelKey: MessageKey, value: string): HTMLElement {
+  return el("div", "grid grid-cols-[6.5rem_1fr] gap-2 py-1.5 border-b border-slate-200 dark:border-slate-700", "", [
+    el("dt", "text-sm font-semibold text-slate-500 dark:text-slate-400", t(labelKey)),
+    el("dd", "leading-snug", value),
+  ]);
+}
+
+export function cardScreen(
+  term: Term,
+  categories: readonly Category[],
+  onClose: () => void,
+  note = "",
+): HTMLElement {
+  const category = categories.find((item) => item.id === term.category)?.label ?? term.category;
+  const noteNodes = note
+    ? [el("p", "mb-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", note)]
+    : [];
+  return panel([
+    ...noteNodes,
+    el("h2", "text-2xl font-extrabold", term.name),
+    el("p", "text-sm text-slate-500 dark:text-slate-400", term.nameEn),
+    el("dl", "mt-3", "", [
+      cardRow("card.category", category),
+      cardRow("card.does", term.does),
+      cardRow("card.output", term.output),
+      cardRow("card.input", term.inputs.join(", ")),
+      cardRow("card.owner", term.owner),
+      cardRow("card.aliases", term.aliases.join(", ") || "-"),
+      cardRow("card.why", term.why),
+      cardRow("card.source", term.source),
+    ]),
+    button(t("card.close"), onClose),
+  ]);
+}
+
+export function pauseScreen(onResume: () => void): HTMLElement {
+  return panel([el("h2", "text-2xl font-extrabold text-center", t("pause.title")), button(t("pause.resume"), onResume)]);
+}
+
+export type EndSummary = {
+  cleared: boolean;
+  score: number;
+  best: number;
+  newBest: boolean;
+  maxCombo: number;
+  wrongTerms: Term[];
+};
+
+export function endScreen(summary: EndSummary, onReview: (term: Term) => void, onRetry: () => void): HTMLElement {
+  const wrongList =
+    summary.wrongTerms.length === 0
+      ? [el("p", "text-sm text-slate-500 dark:text-slate-400", t("end.noWrong"))]
+      : [el("div", "flex flex-wrap gap-2", "", summary.wrongTerms.map((term) => button(term.name, () => onReview(term), SUB_BUTTON)))];
+  return panel([
+    el("h2", "text-3xl font-extrabold", summary.cleared ? t("end.clear") : t("end.over")),
+    el("p", "mt-3 text-xl font-bold", t("end.score", { score: summary.score })),
+    el("p", "text-slate-600 dark:text-slate-400", `${t("end.best", { best: summary.best })}${summary.newBest ? ` · ${t("end.newBest")}` : ""}`),
+    el("p", "text-slate-600 dark:text-slate-400", t("end.maxCombo", { maxCombo: summary.maxCombo })),
+    el("h3", "mt-4 mb-2 font-semibold", t("end.wrongTitle")),
+    ...wrongList,
+    button(t("end.retry"), onRetry),
+  ]);
+}
+
+export function errorScreen(errors: readonly string[]): HTMLElement {
+  return panel([
+    el("h2", "text-2xl font-extrabold text-red-600 dark:text-red-400", t("error.title")),
+    el("ul", "mt-3 list-disc pl-5 space-y-1 text-sm", "", errors.map((message) => el("li", "", message))),
+  ]);
+}
+
+export function tooSmallScreen(width: number, height: number): HTMLElement {
+  return panel([el("p", "text-center text-lg font-semibold", t("tooSmall.message", { width, height }))]);
+}
+
+/** 오버레이 내용을 바꾼다. null이면 숨긴다 (키보드 조작은 main의 keydown이 처리) */
+export function showOverlay(container: HTMLElement, content: HTMLElement | null): void {
+  container.replaceChildren(...(content ? [content] : []));
+  // hidden과 flex는 둘 다 display를 정하므로 동시에 붙지 않게 바꿔 끼운다
+  container.classList.toggle("hidden", content === null);
+  container.classList.toggle("flex", content !== null);
+}

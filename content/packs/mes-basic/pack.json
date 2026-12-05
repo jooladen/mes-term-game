@@ -1,0 +1,14 @@
+{
+  "id": "mes-basic",
+  "title": "MES 기본 용어",
+  "version": "0.1.0",
+  "categories": [
+    { "id": "production", "label": "생산" },
+    { "id": "quality", "label": "품질" },
+    { "id": "maintenance", "label": "설비보전" },
+    { "id": "inventory", "label": "재고" }
+  ],
+  "stages": [
+    { "stage": 1, "title": "1판 · 핵심 용어 30" }
+  ]
+}
