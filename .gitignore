@@ -1,10 +1,13 @@
 node_modules/
 dist/
 coverage/
-.bkit/runtime/
-.bkit/audit/
-.bkit/decisions/
-.bkit/checkpoints/
+# bkit 도구 실행 상태 (로컬 전용, 실행할 때마다 바뀜)
+.bkit/
+# 게임과 무관한 개인 메모 (공개 저장소에 올리지 않음)
+info.md
+prompt/
+클로드_수익화_5가지_해부_요리책은5권_검증된요리는1개.md
+.vercel/
 *.log
 .env
 .env.*
