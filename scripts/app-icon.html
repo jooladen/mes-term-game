@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- 앱 아이콘 원본 — 512×512로 열어 찍으면 public/icons/icon-512.png, 192×192는 같은 그림을 축소 (Design pwa 1장)
+     가장자리 20%는 비워 둔다: 안드로이드 둥근 아이콘(maskable)이 잘라도 글자가 남게 -->
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      @font-face { font-family: "Pretendard"; font-weight: 900; src: url("../src/fonts/Pretendard-Black.subset.woff2") format("woff2"); }
+      * { margin: 0; box-sizing: border-box; }
+      html, body { width: 100vw; height: 100vh; overflow: hidden; }
+      body { display: flex; align-items: center; justify-content: center; font-family: "Pretendard", sans-serif;
+        background: radial-gradient(circle at 70% 20%, #1e3a8a 0%, transparent 55%), radial-gradient(circle at 20% 90%, #4c1d95 0%, transparent 50%), #020617; }
+      .mark { width: 60vw; height: 60vw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vw; }
+      .block { width: 34vw; height: 13vw; border-radius: 3vw; background: linear-gradient(180deg, #7dd3fc, #0ea5e9); box-shadow: 0 2vw 4vw rgba(14, 165, 233, 0.45); }
+      .text { font-size: 19vw; font-weight: 900; line-height: 1; letter-spacing: -1vw;
+        background: linear-gradient(90deg, #38bdf8, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    </style>
+  </head>
+  <body>
+    <div class="mark">
+      <div class="block"></div>
+      <div class="text">TD</div>
+    </div>
+  </body>
+</html>

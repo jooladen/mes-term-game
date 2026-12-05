@@ -1,0 +1,17 @@
+{
+  "name": "TERM DROP — MES 용어 학습 게임",
+  "short_name": "TERM DROP",
+  "description": "회의에서 들리는 MES 말을 게임으로 익힙니다. ERP → IS → MES 버튼 흐름.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
