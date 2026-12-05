@@ -22,7 +22,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 플레이 | https://mes-term-game.vercel.app (v0.1 상태. **push 대기 커밋 다수** — `git log origin/main..`) |
+| 플레이 | https://mes-term-game.vercel.app (**v0.5 공장 지도 배포됨**, 2026-12-05 브라우저 확인) |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
 | 로컬 | `pnpm dev --port 5193` → http://localhost:5193 (첫 화면 = 공장 지도) |
 | 테스트 | 140개 통과, core 커버리지 98.6% |
@@ -40,9 +40,9 @@
 
 ## 2. 다음 작업
 
-1. **준 판정 (v0.5 통과 기준)**: http://localhost:5193 첫 화면을 보고 "다 해봐야겠다"가 나오는가. 아니면 무엇이 걸리는가
+1. **준 판정 (v0.5 통과 기준)**: https://mes-term-game.vercel.app 첫 화면을 보고 "다 해봐야겠다"가 나오는가. 아니면 무엇이 걸리는가
 2. 버튼 카드 10장 내용 확인 — 특히 "필요한 것" 오답이 실제로는 필요한 경우가 있는지 (`factory-map.analysis.md` 6장)
-3. "올려" → push (Vercel 자동 배포 후 브라우저로 확인)
+3. 다음 배포도 준이 "올려"라고 할 때만 push (Vercel 자동 배포 후 브라우저로 확인)
 - 새 칸·사건 추가 = `content/packs/dev-core/map.json`만 수정. `pnpm validate:content`가 칸 id·연결 문제·"누가" 이름을 검사
 
 ## 3. 미결 사항 (준 확인 필요)
