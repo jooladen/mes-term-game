@@ -24,6 +24,9 @@ export type MapView = {
   nextLabel: string;
   incidents: MapIncidentView[] | null;
   dexLabel: string;
+  /** 오늘 복습할 장수 / 오늘 없으면 다음 복습 (Design review-deck 4장) */
+  reviewDue: number;
+  reviewNext: { days: number; count: number } | null;
   banner: string | null;
   move: TokenMove | null;
 };
@@ -34,6 +37,7 @@ export type MapHandlers = {
   onNext: () => void;
   onDex: () => void;
   onPractice: () => void;
+  onReview: () => void;
   /** 토큰이 달리기 시작할 때 / 봉투가 날아갈 때 — 소리 */
   onAnimate: (kind: "token" | "envelope") => void;
 };
@@ -191,6 +195,17 @@ function incidentList(incidents: MapIncidentView[], handlers: MapHandlers): HTML
   ]);
 }
 
+/** 복습: 오늘 카드가 있으면 노란 버튼, 없고 상자에 카드가 있으면 다음 날 안내 (Design review-deck 4장) */
+function reviewLine(view: MapView, handlers: MapHandlers): HTMLElement[] {
+  if (view.reviewDue > 0) {
+    return [button(t("review.today", { count: view.reviewDue }), handlers.onReview,
+      "mt-3 w-full rounded-xl bg-amber-400 px-4 py-2.5 font-bold text-slate-900 hover:bg-amber-300 focus:outline-none focus:ring-4 focus:ring-amber-300/50")];
+  }
+  if (!view.reviewNext) return [];
+  const when = view.reviewNext.days === 1 ? t("review.tomorrow") : t("review.inDays", { days: view.reviewNext.days });
+  return [el("p", "mt-2 text-center text-xs font-semibold text-amber-600 dark:text-amber-300", t("review.next", { when, count: view.reviewNext.count }))];
+}
+
 export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   const rows = Math.ceil(view.nodes.length / COLUMNS);
   // 배너가 있다 = 방금 바퀴가 새로 열렸다 → 지도 전체 반짝임
@@ -221,7 +236,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
     field,
     ...(view.incidents ? [incidentList(view.incidents, handlers)] : []),
     // 휴대폰에서 지도가 길어져도(바탕 줄·2바퀴·사건) 주 버튼은 항상 보이게 — 패널 아래에 붙음
-    el("div", "sticky bottom-0 z-40 -mx-1 bg-white/95 px-1 pb-1 dark:bg-slate-900/95", "", [button(view.nextLabel, handlers.onNext)]),
+    el("div", "sticky bottom-0 z-40 -mx-1 bg-white/95 px-1 pb-1 dark:bg-slate-900/95", "", [...reviewLine(view, handlers), button(view.nextLabel, handlers.onNext)]),
     el("div", "mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400", "", [
       el("span", "", t("map.hint")),
       button(t("map.practice"), handlers.onPractice, "shrink-0 pl-2 font-semibold underline-offset-2 hover:underline"),

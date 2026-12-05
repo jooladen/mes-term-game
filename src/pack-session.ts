@@ -1,5 +1,6 @@
 import type { LoadedPack } from "./content-loader/load-pack";
 import { isBetterGrade, parseGrade, type Grade } from "./core/grade";
+import type { Command } from "./core/types";
 import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
 import {
   buildPlayContent,
@@ -79,6 +80,14 @@ export class PackSession {
 
   selectStage(stage: number): boolean {
     return this.change(selectStage(this.selection, this.packs, stage));
+  }
+
+  /** 연습장 화면의 키: ← → 팩, 1~4 판. 바뀌었으면 true (화면 다시 반영) */
+  titleCommand(command: Command): boolean {
+    if (command.type === "left") return this.movePack(-1);
+    if (command.type === "right") return this.movePack(1);
+    if (command.type === "choose") return this.selectStage(command.lane + 1);
+    return false;
   }
 
   readBest(): number {

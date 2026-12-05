@@ -53,6 +53,8 @@ export type OverlayDeps = TitleHandlers &
     mapView: () => MapView | null;
     mapHandlers: MapHandlers;
     dexGroups: () => DexGroup[];
+    /** 도감 위 "3일 뒤 재시험 정답률" (없으면 null) */
+    dexStat: () => string | null;
     onOpenDexCard: (cardId: string) => void;
     onCloseDex: () => void;
     onCloseDexCard: () => void;
@@ -81,7 +83,7 @@ export function buildOverlay(view: string, deps: OverlayDeps): HTMLElement | nul
       return mapView ? mapScreen(mapView, deps.mapHandlers) : null;
     }
     case "dex":
-      return dexScreen(deps.dexGroups(), { onOpen: deps.onOpenDexCard, onBack: deps.onCloseDex });
+      return dexScreen(deps.dexGroups(), { onOpen: deps.onOpenDexCard, onBack: deps.onCloseDex }, deps.dexStat());
     case "dexcard":
       return cardView(card, deps, deps.onCloseDexCard, "");
     case "start":

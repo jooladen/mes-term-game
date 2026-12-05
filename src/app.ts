@@ -8,7 +8,7 @@ import { classicFall } from "./core/modes/classic-fall";
 import type { GameMode } from "./core/modes/game-mode";
 import type { Command, GameState, Language, Question, Theme } from "./core/types";
 import { createEndSummary } from "./end-summary";
-import { MapMode, mapResultNote, nodeTemplates, type RoundSpec } from "./map-mode";
+import { MapMode, nodeTemplates, type RoundSpec } from "./map-mode";
 import { PackSession } from "./pack-session";
 import { keyToAction, type UiAction } from "./platform/input";
 import { switchLanguage } from "./platform/language";
@@ -124,9 +124,10 @@ export class GameApp {
     return this.mode.buildRound({ terms: content.terms, authored: content.authored, categories: content.pack.categories, templates: promptTemplates(), rng: Math.random }).questions;
   }
 
-  private startRound(spec: RoundSpec): void {
+  /** 판 시작 — 낼 문제가 없으면(예: 오늘 복습을 다 끝냄) 시작하지 않고 false */
+  private startRound(spec: RoundSpec): boolean {
     const questions = this.roundQuestions(spec);
-    if (questions.length === 0) return;
+    if (questions.length === 0) return false;
     this.round = spec;
     this.ctx = { rng: Math.random, mode: this.mode };
     this.state = createGame(questions, Math.random);
@@ -138,6 +139,7 @@ export class GameApp {
     // 지도 판의 보기는 분류가 아니므로 칸 아이콘을 끈다 (연습장으로 돌아가면 applySelection이 되살린다)
     this.renderer.setChoiceIcons(spec.kind === "stage" ? content.icons : new Map());
     this.hud.setStageTitle(spec.kind === "stage" ?`${content.pack.title} · ${content.stageTitle}` : `${t("map.title")} · ${this.mapMode?.roundTitle(spec) ?? ""}`);
+    return true;
   }
 
   /** 지도 또는 연습장 타이틀로 돌아간다 */
@@ -157,11 +159,12 @@ export class GameApp {
   private finishGame(): void {
     const isStage = this.round.kind === "stage";
     const summary = createEndSummary(this.state, isStage ? this.session.readBest() : 0, isStage ? this.session.labels() : (this.mapMode?.labels() ?? new Map()));
+    // 틀린(힌트 본) 카드는 복습 상자로, 복습 판이면 결과 반영 (Design review-deck 3장)
+    this.mapMode?.afterRound(this.round, this.session.content.pack.id, this.state.wrongCardIds);
     if (isStage) this.session.recordResult(summary.score, summary.grade);
     else {
       this.celebrate = this.mapMode?.record(this.round, summary.accuracyPercent / PERCENT, summary.cleared) ?? false;
-      // 칸·사건에는 최고 점수 기록이 없으므로 "신기록" 대신 받은 별(사건은 해결 여부)을 보여 준다
-      Object.assign(summary, { newBest: false, note: mapResultNote(this.round, summary.accuracyPercent / PERCENT, summary.cleared) });
+      Object.assign(summary, { newBest: false, note: this.mapMode?.resultNote(this.round, summary.accuracyPercent / PERCENT, summary.cleared) });
     }
     // 판 클리어는 이벤트로 꽃가루가 나오므로, 연습장 게임 오버 신기록일 때만 여기서 뿌린다
     if (isStage && summary.newBest && !summary.cleared) {
@@ -181,7 +184,8 @@ export class GameApp {
       const spec = this.mapMode?.nextSpec();
       if (spec) this.startRound(spec);
     },
-    retry: () => this.startRound(this.round),
+    // 오늘 복습을 다 해서 다시 할 카드가 없으면 지도로 (Design review-deck 4장)
+    retry: () => void (this.startRound(this.round) || this.actions.leaveEnd()),
     leaveEnd: () => this.goHome(this.round.kind === "stage" || !this.mapMode ? "start" : "map"),
     goPractice: () => this.goHome("start"),
     setReview: (cardId) => (this.reviewCardId = cardId),
@@ -218,12 +222,6 @@ export class GameApp {
     }
   }
 
-  private titleCommand(command: Command): void {
-    if (command.type === "left" && this.session.movePack(-1)) this.applySelection();
-    if (command.type === "right" && this.session.movePack(1)) this.applySelection();
-    if (command.type === "choose") this.actions.selectStage(command.lane + 1);
-  }
-
   private syncView(): void {
     const view = viewKeyFor({
       tooSmall: this.tooSmall, phase: this.phase, reviewCardId: this.reviewCardId, state: this.state,
@@ -246,7 +244,7 @@ export class GameApp {
     event.preventDefault();
     if (this.tooSmall) return;
     if ("ui" in action) return this.handleUi(action.ui);
-    if (this.phase === "start") return this.titleCommand(action.command);
+    if (this.phase === "start") return void (this.session.titleCommand(action.command) && this.applySelection());
     if (event.repeat && NO_REPEAT_COMMANDS.has(action.command.type)) return;
     this.send(action.command);
   }

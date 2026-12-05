@@ -19,11 +19,13 @@ import {
 import type { StoragePort } from "./platform/storage";
 import { buildCards, cardLabel, type Card } from "./play-content";
 import type { DexGroup } from "./ui/dex-screen";
-import { t } from "./ui/i18n";
+import { promptTemplates, t } from "./ui/i18n";
+import { recallRate } from "./review";
+import { ReviewMode } from "./review-mode";
 import { starText, type MapView, type TokenMove } from "./ui/map-screen";
 
-/** 한 판의 출처 — 연습장의 판, 지도의 칸, 3바퀴의 사건 */
-export type RoundSpec = { kind: "stage" } | { kind: "node"; id: string } | { kind: "incident"; id: string };
+/** 한 판의 출처 — 연습장의 판, 지도의 칸, 3바퀴의 사건, 복습 (Design review-deck 2장) */
+export type RoundSpec = { kind: "stage" } | { kind: "node"; id: string } | { kind: "incident"; id: string } | { kind: "review" };
 
 type MapPack = LoadedPack & { map: MapData };
 
@@ -32,13 +34,6 @@ const PROGRESS_KEY = (packId: string): string => `mtg.map.${packId}`;
 /** 칸 문제의 물음 문장 (i18n) */
 export function nodeTemplates(): NodePromptTemplates {
   return { holds: t("node.holds"), needs: t("node.needs"), giver: t("node.giver"), next: t("node.next") };
-}
-
-/** 결과 화면 문장 — 칸은 받은 별, 사건은 해결 여부 (지도에는 최고 점수 기록이 없다) */
-export function mapResultNote(spec: RoundSpec, accuracy: number, cleared: boolean): string {
-  if (spec.kind === "incident") return t(cleared ? "end.incidentSolved" : "end.incidentOpen");
-  const stars = starsFor(accuracy, cleared);
-  return t("end.stars", { stars: starText(stars) });
 }
 
 /**
@@ -51,19 +46,40 @@ export class MapMode {
   private pendingMove: TokenMove | null = null;
   private pendingBanner: string | null = null;
   private version = 0;
+  /** 복습 상자 (Design review-deck) */
+  readonly review: ReviewMode;
 
   private constructor(
     readonly loaded: MapPack,
     private readonly storage: StoragePort,
+    now: () => number,
   ) {
     this.cards = buildCards(loaded);
     this.progress = parseProgress(storage.get(PROGRESS_KEY(loaded.pack.id)));
+    this.review = new ReviewMode(loaded, storage, now);
   }
 
-  /** 지도가 있는 첫 팩으로 만든다. 없으면 null (지도 없이 연습장만) */
-  static from(packs: readonly LoadedPack[], storage: StoragePort): MapMode | null {
+  /** 지도가 있는 첫 팩으로 만든다. 없으면 null (지도 없이 연습장만). now = 복습 날짜 계산용 시계 */
+  static from(packs: readonly LoadedPack[], storage: StoragePort, now: () => number = Date.now): MapMode | null {
     const loaded = packs.find((item): item is MapPack => item.map !== null);
-    return loaded ? new MapMode(loaded, storage) : null;
+    return loaded ? new MapMode(loaded, storage, now) : null;
+  }
+
+  /** 결과 화면 문장 — 칸은 받은 별, 사건은 해결 여부, 복습은 맞힘·다시 (지도에는 최고 점수 기록이 없다) */
+  resultNote(spec: RoundSpec, accuracy: number, cleared: boolean): string {
+    if (spec.kind === "incident") return t(cleared ? "end.incidentSolved" : "end.incidentOpen");
+    if (spec.kind === "review") return t("end.review", { passed: this.review.lastResult?.passed ?? 0, failed: this.review.lastResult?.failed ?? 0 });
+    return t("end.stars", { stars: starText(starsFor(accuracy, cleared)) });
+  }
+
+  /**
+   * 판이 끝난 뒤 복습 상자 (Design review-deck 3장): 복습 판이면 결과 반영,
+   * 지도 칸·사건·같은 팩 연습장이면 틀린(힌트 본) 카드를 1일 뒤로
+   */
+  afterRound(round: RoundSpec, practicePackId: string, wrongIds: readonly string[]): void {
+    if (round.kind === "review") this.review.finish(wrongIds);
+    else if (round.kind !== "stage" || practicePackId === this.loaded.pack.id) this.review.addMisses(wrongIds);
+    this.version += 1;
   }
 
   get map(): MapData {
@@ -83,6 +99,7 @@ export class MapMode {
   }
 
   buildRound(spec: RoundSpec, templates: NodePromptTemplates, rng: Rng): Question[] {
+    if (spec.kind === "review") return this.review.buildRound({ node: templates, term: promptTemplates() }, rng);
     const byId = new Map(this.loaded.questions.map((question) => [question.id, question]));
     if (spec.kind === "incident") {
       const incident = this.map.incidents.find((item) => item.id === spec.id);
@@ -104,12 +121,13 @@ export class MapMode {
   roundTitle(spec: RoundSpec): string {
     if (spec.kind === "node") return this.map.nodes.find((item) => item.id === spec.id)?.label ?? "";
     if (spec.kind === "incident") return `🚨 ${this.map.incidents.find((item) => item.id === spec.id)?.title ?? ""}`;
+    if (spec.kind === "review") return t("review.title");
     return "";
   }
 
   /** 판 결과 기록 → 별·사건 갱신, 다음 지도에서 보여 줄 토큰 이동·배너 예약. 바퀴가 새로 열렸으면 true */
   record(spec: RoundSpec, accuracy: number, cleared: boolean): boolean {
-    if (spec.kind === "stage") return false;
+    if (spec.kind === "stage" || spec.kind === "review") return false;
     const before = this.progress;
     const after = spec.kind === "node" ? recordNode(before, spec.id, starsFor(accuracy, cleared)) : recordIncident(before, spec.id, cleared);
     const opened = newlyOpenedLap(this.map, before, after);
@@ -157,6 +175,8 @@ export class MapMode {
   /** 지금 판에서 맞힌 카드 — 지도의 칸·사건이면 지도 팩, 연습장이면 연습장에서 고른 팩의 카드 */
   collectFrom(round: RoundSpec, practicePackId: string, cardId: string): void {
     this.collect(cardId, round.kind === "stage" ? practicePackId : this.loaded.pack.id);
+    // 복습 판에서 힌트 없이 맞힌 카드 → 다음 간격으로 (판이 끝날 때 반영)
+    if (round.kind === "review") this.review.markPassed(cardId);
   }
 
   /** "▶ 다음 칸"이 시작할 판. 완주했으면 보이는 바퀴의 첫 칸부터 다시 */
@@ -200,6 +220,8 @@ export class MapMode {
       nextLabel: this.nextLabel(),
       incidents: unlocked ? this.map.incidents.map((incident) => ({ incident, solved: this.progress.solved.includes(incident.id) })) : null,
       dexLabel: t("map.dex", { count: this.progress.dex.filter((id) => this.cards.has(id)).length, total: this.cards.size }),
+      reviewDue: this.review.dueCount,
+      reviewNext: this.review.upcoming,
       banner: this.pendingBanner,
       move: this.pendingMove,
     };
@@ -211,6 +233,13 @@ export class MapMode {
   /** 묶음 칸이 이 바퀴에 2개 이상 있을 때만 "순서 없음" (1바퀴엔 불출 하나뿐) */
   private groupVisible(id: string, chainIds: readonly string[], groupOf: ReadonlyMap<string, number>): boolean {
     return chainIds.filter((other) => groupOf.get(other) === groupOf.get(id)).length > 1;
+  }
+
+  /** "3일 뒤 재시험 정답률 n% (m장)" — 3일 간격 복습을 한 번도 안 했으면 null */
+  recallLabel(): string | null {
+    const deck = this.review.snapshot;
+    const rate = recallRate(deck);
+    return rate === null ? null : t("dex.recall", { rate, asked: deck.recall.asked });
   }
 
   dexGroups(): DexGroup[] {

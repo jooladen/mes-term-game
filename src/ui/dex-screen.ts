@@ -29,10 +29,12 @@ function group({ titleKey, items, noteKey }: DexGroup, handlers: DexHandlers): H
   ]);
 }
 
-export function dexScreen(groups: DexGroup[], handlers: DexHandlers): HTMLElement {
+/** stat — "3일 뒤 재시험 정답률" 한 줄 (처음 Plan 성공 지표, Design review-deck 4장). 아직 없으면 null */
+export function dexScreen(groups: DexGroup[], handlers: DexHandlers, stat: string | null = null): HTMLElement {
   return panel([
     el("h2", "text-2xl font-extrabold", t("dex.title")),
     el("p", "text-sm text-slate-500 dark:text-slate-400", t("dex.lead")),
+    ...(stat ? [el("p", "mt-2 rounded-lg bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", stat)] : []),
     ...groups.map((item) => group(item, handlers)),
     button(t("dex.back"), handlers.onBack),
   ]);
