@@ -11,6 +11,7 @@
       "title": "1바퀴 · 필수1 사슬",
       "nodeIds": [
         "btn-s0",
+        "btn-master",
         "btn-receive",
         "btn-confirm",
         "btn-issue",
@@ -24,6 +25,7 @@
       "title": "2바퀴 · 필수2 새 버튼 3개",
       "nodeIds": [
         "btn-s0",
+        "btn-master",
         "btn-receive",
         "btn-confirm",
         "btn-issue",
@@ -62,9 +64,36 @@
       "next": "S2 수신 (DELIVERED_YN = N인 행)",
       "can": "항상 열림. 수량 1~1000",
       "source": "mes-plus2 07-fourteen-buttons ② S0",
+      "caution": "S0(숫자 0) — 판매오더(SO) 아님, 생산오더(AUFNR)",
       "questionIds": [
         "s0-create",
-        "rule-aufnr"
+        "rule-aufnr",
+        "s0-not-so"
+      ]
+    },
+    {
+      "id": "btn-master",
+      "label": "S1 기준정보",
+      "icon": "📚",
+      "system": "MES",
+      "holds": "ITEM·BOM·ROUTING·EQUIPMENT·WORKER (시작할 때 DB에 이미 있음)",
+      "needs": [
+        {
+          "item": "ITEM·BOM·ROUTING (품목·부품·공정)",
+          "giver": "기준정보 담당"
+        },
+        {
+          "item": "EQUIPMENT·WORKER 명부 (설비·작업자)",
+          "giver": "기준정보 담당",
+          "note": "이 앱은 시드로 넣음. 실무 담당은 회사마다 다름"
+        }
+      ],
+      "next": "S3 불출(BOM) · 점검·배치(ROUTING·WORKER) · S4 착수(ROUTING)",
+      "can": "버튼 없음 — 표 펼치기만 (게이트 아님)",
+      "source": "mes-plus2 index.html S1 카드 · 07-fourteen-buttons ① 초기화",
+      "questionIds": [
+        "s1-no-button",
+        "s1-master-tables"
       ]
     },
     {

@@ -111,6 +111,8 @@ export type ButtonCard = SystemMarks & {
   /** ③ 열리는 조건 */
   can: string;
   source: string;
+  /** 헷갈리기 쉬운 점 — 카드 맨 위 "⚠ 헷갈림 주의" (예: S0 ≠ SO) */
+  caution?: string | undefined;
   /** 이 칸에서 함께 나오는 직접 쓴 문제 id */
   questionIds: string[];
 };

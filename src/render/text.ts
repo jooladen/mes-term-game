@@ -16,12 +16,13 @@ function splitByChar(ctx: CanvasRenderingContext2D, word: string, maxWidth: numb
 }
 
 /**
- * 한 단어가 칸보다 넓을 때만 쪼갠다. 테이블 이름은 밑줄 뒤에서 먼저 끊는다
- * ("IF_PROD_ORDER" → "IF_" / "PROD_ORDER"). 그래도 넓은 조각만 글자 단위로 자른다.
+ * 한 단어가 칸보다 넓을 때만 쪼갠다. 테이블 이름은 밑줄·가운뎃점 뒤에서 먼저 끊는다
+ * ("IF_PROD_ORDER" → "IF_" / "PROD_ORDER", "ITEM·BOM·ROUTING" → "ITEM·BOM·" / "ROUTING").
+ * 그래도 넓은 조각만 글자 단위로 자른다.
  */
 function splitLongWord(ctx: CanvasRenderingContext2D, word: string, maxWidth: number): string[] {
   if (ctx.measureText(word).width <= maxWidth) return [word];
-  const parts = word.match(/[^_]+_?|_/g) ?? [word];
+  const parts = word.match(/[^_·]+[_·]?|[_·]/g) ?? [word];
   const lines: string[] = [];
   let line = "";
   for (const part of parts) {

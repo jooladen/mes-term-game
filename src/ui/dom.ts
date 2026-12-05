@@ -64,7 +64,8 @@ const GRADE_COLORS: Record<Grade, string> = {
 export function cardRow(labelKey: MessageKey, value: string): HTMLElement {
   return el("div", "grid grid-cols-[6.5rem_1fr] gap-2 py-1.5 border-b border-slate-200 dark:border-slate-700", "", [
     el("dt", "text-sm font-semibold text-slate-500 dark:text-slate-400", t(labelKey)),
-    el("dd", "leading-snug", value),
+    // min-w-0 + break-words: 끊을 곳 없는 긴 이름(ITEM·BOM·ROUTING·…)이 칸 밖으로 넘쳐 가로 스크롤이 생기지 않게
+    el("dd", "min-w-0 break-words leading-snug", value),
   ]);
 }
 

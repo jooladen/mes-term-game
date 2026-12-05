@@ -6,7 +6,9 @@ const DISTRACTOR_COUNT = LANE_COUNT - 1;
 /** 칸 하나 = 약 1분 — 자동 4문제 + 연결된 직접 쓴 문제를 합쳐 이 수를 넘지 않는다 (Design factory-map 3장) */
 export const MAX_NODE_QUESTIONS = 6;
 export const PREVIOUS_BUTTON_PREFIX = "앞 버튼: ";
-const STAGE_CODE = /S\d/;
+const STAGE_CODES = /S\d/g;
+/** 칸 이름 앞의 단계 번호 — "S3 불출" → "불출" */
+const STAGE_PREFIX = /^S\d\s*/;
 /** 블록 문구에서 뺄 끝 괄호 설명 — "INSPECTION.PASS_QTY (합격 수량)" → "INSPECTION.PASS_QTY" (블록은 3줄까지) */
 const TRAILING_NOTE = /\s*\([^()]*\)$/;
 
@@ -59,10 +61,21 @@ function needDistractorPools(node: ButtonCard, allNodes: readonly ButtonCard[]):
   };
 }
 
-/** "다음?" 오답 후보 — 정답과 같은 단계(S4 등)로 시작하는 것은 헷갈리므로 뺀다 */
-function nextDistractors(node: ButtonCard, others: readonly ButtonCard[]): string[] {
-  const code = node.next.match(STAGE_CODE)?.[0];
-  return others.map((other) => other.next).filter((next) => code === undefined || next.match(STAGE_CODE)?.[0] !== code);
+/** 문장이 언급하는 단계 — S 번호(S4 등)와 버튼 이름(불출·확정 등) */
+function stepsIn(text: string, buttonNames: readonly string[]): Set<string> {
+  return new Set([...(text.match(STAGE_CODES) ?? []), ...buttonNames.filter((name) => text.includes(name))]);
+}
+
+/**
+ * "다음?" 오답 후보 — 정답과 같은 단계를 하나라도 언급하는 것은 헷갈리므로 뺀다.
+ * 예: 점검·배치·불출의 다음은 모두 "S4 착수…", S1의 "불출·점검·배치"와 확정의 "준비 3종: 불출·점검·배치"
+ */
+function nextDistractors(node: ButtonCard, others: readonly ButtonCard[], allNodes: readonly ButtonCard[]): string[] {
+  const buttonNames = allNodes.map((item) => item.label.replace(STAGE_PREFIX, "")).filter((name) => name.length > 0);
+  const answerSteps = stepsIn(node.next, buttonNames);
+  return others
+    .map((other) => other.next)
+    .filter((next) => ![...stepsIn(next, buttonNames)].some((step) => answerSteps.has(step)));
 }
 
 /**
@@ -89,7 +102,7 @@ export function buildNodeQuestions(
     giverNeed
       ? makeQuestion(node, "giver", fill(templates.giver, { ...vars, item: shortItem(giverNeed.item) }), giverNeed.giver, pickDistractors(giverNeed.giver, givers, [], rng), rng)
       : null,
-    makeQuestion(node, "next", fill(templates.next, vars), node.next, pickDistractors(node.next, nextDistractors(node, others), [], rng), rng),
+    makeQuestion(node, "next", fill(templates.next, vars), node.next, pickDistractors(node.next, nextDistractors(node, others, allNodes), [], rng), rng),
   ];
   return built.filter((question): question is Question => question !== null);
 }

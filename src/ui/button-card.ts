@@ -43,6 +43,9 @@ export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "
     ...hintNote(note),
     el("div", "flex flex-wrap items-center gap-2", "", [el("h2", "text-2xl font-extrabold", `${node.icon} ${node.label}`), ...marks]),
     chainLine(node),
+    ...(node.caution
+      ? [el("p", "mt-2 rounded-lg bg-red-100 px-3 py-2 text-sm font-semibold text-red-900 dark:bg-red-900/40 dark:text-red-200", `${t("card.caution")} ${node.caution}`)]
+      : []),
     el("dl", "mt-2", "", [
       cardRow("card.holds", node.holds),
       needsRow,

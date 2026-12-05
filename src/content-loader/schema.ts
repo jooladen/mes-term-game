@@ -72,6 +72,7 @@ const buttonCardSchema = z.object({
   next: nonEmpty,
   can: nonEmpty,
   source: nonEmpty,
+  caution: nonEmpty.optional(),
   questionIds: z.array(nonEmpty).default([]),
 });
 

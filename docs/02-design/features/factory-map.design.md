@@ -111,6 +111,22 @@
 | C9 | 2장 예시 id `s3-issue` | 칸 id는 `btn-issue` 형식 | `s3-issue`는 이미 직접 쓴 문제 id — 중복 검사에 걸림 |
 | C10 | (없음) | 지도 판에서는 보기 칸의 분류 아이콘을 끔 | 보기가 분류가 아니라서 "ERP" 칸에만 🏢가 붙는 착시 |
 
+## 7-2. v0.6 추가 — S1 기준정보 칸 · S0 "SO 아님" (Plan FM-09·10)
+
+**WHY**: 카드 여러 장이 "← 기준정보 담당"(BOM·ROUTING·WORKER)을 가리키는데 그 출처 칸이 지도에 없었다. S0이 SO(판매오더)로 읽히는 혼동도 막는다.
+
+| 항목 | 내용 |
+|---|---|
+| 칸 `btn-master` | label "S1 기준정보", 📚, MES. 1바퀴·2바퀴 모두 S0 바로 다음 (1바퀴 8칸 = 4×2, 2바퀴 11칸 = 4×3) |
+| holds | "ITEM·BOM·ROUTING·EQUIPMENT·WORKER (시작할 때 DB에 이미 있음)" |
+| needs | 품목·BOM·공정(ROUTING) ← 기준정보 담당 / 설비(EQUIPMENT)·작업자(WORKER) 명부 ← 기준정보 담당 (note: 이 앱은 시드, 실무 담당은 회사마다 다름) |
+| next | "S3 불출(BOM) · 점검·배치(ROUTING·WORKER) · S4 착수(ROUTING)" |
+| can | "버튼 없음 — 표 펼치기만 (게이트 아님)" |
+| 근거 | mes-plus2 `index.html` S1 카드 · `07-fourteen-buttons` ① 초기화 |
+| 새 문제 (stage 1) | `s1-no-button` S1에 버튼? / `s1-master-tables` BOM은 누가 읽나 / `s0-not-so` S0 = SO? |
+| `ButtonCard.caution?` (새 필드) | 카드 맨 위 "⚠ 헷갈림 주의" 줄. S0: "S0(숫자 0) — 판매오더(SO) 아님, 생산오더(AUFNR)" |
+| next 오답 규칙 보강 | 정답과 **같은 버튼 이름(불출·확정 등)이나 같은 S 번호를 하나라도 언급**하는 다른 칸 next는 오답에서 뺌 (S1의 "불출·점검·배치"와 확정의 "준비 3종: 불출·점검·배치"가 서로 오답이 되는 것을 막음 — C4 확장) |
+
 ## 8. 구현 순서
 1. 버튼 카드 초안 10개 (`map.json`) — mes-plus2 `07-fourteen-buttons-dissected.md` 원문 기준 → **준 확정**
 2. `node-questions` + 검증 + 테스트

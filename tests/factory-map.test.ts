@@ -56,11 +56,36 @@ function lightLap(progress: MapProgress, nodeIds: readonly string[]): MapProgres
 }
 
 describe("실제 공장 지도 (dev-core/map.json)", () => {
-  it("지도가 로딩되고 칸 10개 · 바퀴 2개 · 사건 4건", () => {
+  it("지도가 로딩되고 칸 11개 · 바퀴 2개 · 사건 4건 (S1 기준정보는 두 바퀴 모두 S0 다음)", () => {
     const { map } = devCore();
-    expect(map.nodes).toHaveLength(10);
-    expect(map.laps.map((lap) => lap.nodeIds.length)).toEqual([7, 10]);
+    expect(map.nodes).toHaveLength(11);
+    expect(map.laps.map((lap) => lap.nodeIds.length)).toEqual([8, 11]);
+    expect(map.laps.map((lap) => lap.nodeIds.slice(0, 2))).toEqual([["btn-s0", "btn-master"], ["btn-s0", "btn-master"]]);
     expect(map.incidents).toHaveLength(4);
+  });
+
+  it("S0 카드는 'SO 아님'을 주의 줄로, S1 칸은 버튼 없음·표 5개를 담는다", () => {
+    const { map, questions } = devCore();
+    const s0 = map.nodes.find((node) => node.id === "btn-s0");
+    const s1 = map.nodes.find((node) => node.id === "btn-master");
+    expect(s0?.caution).toMatch(/판매오더\(SO\) 아님/);
+    expect(s0?.questionIds).toContain("s0-not-so");
+    expect(s1?.holds).toMatch(/^ITEM·BOM·ROUTING·EQUIPMENT·WORKER/);
+    expect(s1?.can).toMatch(/버튼 없음/);
+    expect(questions.find((question) => question.id === "s1-no-button")?.answer).toBe("없음 (표 펼치기만)");
+  });
+
+  it("'다음' 오답은 정답과 같은 버튼·단계를 언급하지 않는다 (S1 ↔ 확정의 '불출·점검·배치')", () => {
+    const { map } = devCore();
+    const confirm = map.nodes.find((node) => node.id === "btn-confirm");
+    const master = map.nodes.find((node) => node.id === "btn-master");
+    if (!confirm || !master) throw new Error("칸 없음");
+    for (let seed = 1; seed <= 10; seed += 1) {
+      const [, , , next] = buildNodeQuestions(master, map.nodes, map.givers, TEMPLATES, createRng(seed));
+      expect(next?.choices).not.toContain(confirm.next);
+      const [, , , confirmNext] = buildNodeQuestions(confirm, map.nodes, map.givers, TEMPLATES, createRng(seed));
+      expect(confirmNext?.choices).not.toContain(master.next);
+    }
   });
 
   it("칸마다 자동 문제 4개 — 정답은 카드에 적힌 값, 보기 4개는 서로 다르다", () => {
@@ -200,10 +225,10 @@ describe("지도 모드 (MapMode)", () => {
     expect(mode.record({ kind: "node", id: "btn-s0" }, 1, true)).toBe(false);
     const view = mode.mapView("TERM DROP");
     expect(view.nodes[0]?.stars).toBe(3);
-    expect(view.move).toEqual({ fromId: "btn-s0", toId: "btn-receive", envelope: false });
+    expect(view.move).toEqual({ fromId: "btn-s0", toId: "btn-master", envelope: false });
     expect(mode.mapView("TERM DROP").move).toBeNull();
     // 새로 만들어도 저장소에서 진행을 읽는다
-    expect(MapMode.from(realPacks(), storage)?.nextSpec()).toEqual({ kind: "node", id: "btn-receive" });
+    expect(MapMode.from(realPacks(), storage)?.nextSpec()).toEqual({ kind: "node", id: "btn-master" });
   });
 
   it("1바퀴 마지막 칸을 깨면 true + 2바퀴 배너, 게임 오버면 별 0 · 토큰 그대로", () => {
@@ -216,7 +241,7 @@ describe("지도 모드 (MapMode)", () => {
     expect(mode.record({ kind: "node", id: lap1.at(-1) ?? "" }, 1, true)).toBe(true);
     const view = mode.mapView("T");
     expect(view.banner).toContain("2");
-    expect(view.nodes).toHaveLength(10);
+    expect(view.nodes).toHaveLength(11);
   });
 
   it("도감: 이 팩 카드만 모이고, 지도 배지 숫자가 늘어난다", () => {

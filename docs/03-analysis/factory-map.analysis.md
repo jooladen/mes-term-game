@@ -95,6 +95,24 @@
 | 개발 서버에서 코드 수정 후 HMR로 앱이 두 번 뜨면 키가 두 번 먹음 | 새로 고침하면 사라짐. 배포본과 무관 |
 | "필요한 것" 2순위 오답(다른 칸 재료)은 사람에 따라 "간접적으로 필요"하다고 볼 여지 | 1순위(뒤 버튼이 만드는 것)를 먼저 써서 줄임. 문구에 "직접"을 넣음 |
 
+## 6-1. v0.6 추가 분석 — S1 기준정보 칸 · S0 "SO 아님" (Plan FM-09·10, Design 7-2)
+
+> 분석일 2026-12-05 · **결과: 9 / 9 = 100%** (전체 누계 45 / 45)
+
+| 항목 | 구현 | 검증 | 결과 |
+|---|---|---|:---:|
+| FM-09 S1 칸, 두 바퀴 모두 S0 다음 (8칸 · 11칸) | `map.json` `btn-master`, `laps` | 테스트(칸 11 · [8, 11] · 앞 두 칸) + 브라우저(1바퀴 4×2 꽉 참) | ✅ |
+| FM-09 holds·needs·next·can·근거 = Design 7-2 표 | `btn-master` | 테스트(holds 첫 낱말, "버튼 없음") + 브라우저(카드) | ✅ |
+| FM-09 새 문제 `s1-no-button` · `s1-master-tables` (1판) | `questions.json`, `questionIds` | validate(해설에 정답) + 브라우저(문제 카드) | ✅ |
+| FM-10 `ButtonCard.caution` + "⚠ 헷갈림 주의" 줄 | `types`, `schema`, `button-card`, `card.caution` | 테스트 + 브라우저(S0 카드 빨간 줄) | ✅ |
+| FM-10 새 문제 `s0-not-so` | `questions.json`, S0 `questionIds` | validate + 테스트 | ✅ |
+| next 오답 규칙 보강 (같은 버튼 이름·S 번호 언급 제외) | `node-questions.stepsIn/nextDistractors` | 테스트(S1 ↔ 확정 서로 오답 아님, 시드 10) + 11칸 모두 4종 생성 | ✅ |
+| 블록 줄바꿈: 가운뎃점(·) 뒤에서도 끊음 | `render/text.splitLongWord` | 브라우저("EQUIPMENT· / WORKER 명부 / ← 누가?") | ✅ |
+| 카드 긴 이름 가로 넘침 방지 | `cardRow` dd `min-w-0 break-words` | 브라우저(S1 카드 가로 스크롤 사라짐) | ✅ |
+| S1 "누가?" 문구도 끝 괄호 제거 가능하게 항목명 정리 | needs `ITEM·BOM·ROUTING (품목·부품·공정)` 형태 | 테스트(모든 칸 giver 문구에 괄호 없음) | ✅ |
+
+검사: typecheck 0 · test 142 통과 · validate 통과(칸 11 · 문제 53) · build JS gzip 62.4KB
+
 ## 7. 데이터 결정 (준 "확정")
 
 - `DELIVERED_YN` 분류 IS → **ERP**: ERP 오더 테이블(MOCK_SAP_ORDER)의 칸이고, 값은 수신 tx A가 N → Y로 바꿈 (HANDOFF 남은 일 2번 해결)
