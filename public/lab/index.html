@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<!-- 실습장 사본 — 원본 mes-plus2/index.html. 이 파일을 고치지 말고 원본을 고친 뒤 `pnpm sync:lab` -->
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MES 표준 흐름 시뮬레이터</title>
+<link rel="icon" href="data:,">
+<!-- Design Ref: §11.1 — sql.js 1.17.0 (브라우저 안 SQLite). wasm은 initDb의 locateFile로 같은 경로에서 받는다 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.17.0/sql-wasm.js"></script>
+<style>
+/* ========== 1. 테마 토큰 ========== */
+:root, [data-theme="dark"] {
+  --bg: #0f1419; --panel: #171d24; --panel2: #1e252e; --border: #2b343e;
+  --text: #e6edf3; --muted: #8b98a5; --accent: #4ea1ff;
+  --ok: #3fb950; --warn: #d29922; --err: #f85149;
+  --c-prod: #4ea1ff; --c-inv: #f0883e; --c-qual: #3fb950; --c-maint: #bc8cff;
+  --flash: rgba(78, 161, 255, .35);
+}
+[data-theme="light"] {
+  --bg: #f4f6f8; --panel: #ffffff; --panel2: #eef1f4; --border: #d5dbe1;
+  --text: #1c2329; --muted: #5d6b78; --accent: #0969da;
+  --ok: #1a7f37; --warn: #9a6700; --err: #cf222e;
+  --c-prod: #0969da; --c-inv: #bc4c00; --c-qual: #1a7f37; --c-maint: #8250df;
+  --flash: rgba(9, 105, 218, .2);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+.num, td, .kpi-big { font-variant-numeric: tabular-nums; }
+abbr { text-decoration: underline dotted; cursor: help; }
+button {
+  font: inherit; cursor: pointer; border: 1px solid var(--accent); background: var(--accent);
+  color: #fff; border-radius: 6px; padding: 6px 12px; font-weight: 600;
+}
+button:disabled { background: transparent; color: var(--muted); border-color: var(--border); cursor: not-allowed; }
+button.ghost { background: transparent; color: var(--text); border-color: var(--border); }
+button.danger { background: transparent; color: var(--err); border-color: var(--err); }
+input[type="number"] {
+  width: 72px; padding: 4px 6px; border-radius: 5px; border: 1px solid var(--border);
+  background: var(--panel2); color: var(--text); font: inherit;
+}
+input:disabled { opacity: .45; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 5px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+/* ========== 2. 레이아웃 ========== */
+.wrap { max-width: 1440px; margin: 0 auto; padding: 12px 16px 40px; }
+header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+header.top h1 { font-size: 18px; margin: 0; }
+header.top .sub { color: var(--muted); font-size: 12px; }
+header.top .spacer { flex: 1; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+.badge.warn { color: var(--warn); border-color: var(--warn); }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.panel > h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; margin: 12px 0; align-items: start; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+
+/* ========== 3. 진행 바 ========== */
+.progress { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; list-style: none; padding: 0; margin: 0; }
+@media (max-width: 1100px) { .progress { grid-template-columns: repeat(4, 1fr); } }
+.progress li { border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--panel2); position: relative; }
+.progress li .pn { display: inline-block; width: 22px; height: 22px; border-radius: 50%; text-align: center; line-height: 22px;
+  font-size: 12px; font-weight: 700; background: var(--border); color: var(--muted); margin-right: 6px; }
+.progress li .pt { font-weight: 700; }
+.progress li .ps { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.progress li.done { border-color: var(--ok); }
+.progress li.done .pn { background: var(--ok); color: #fff; }
+.progress li.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--flash); }
+.progress li.current .pn { background: var(--accent); color: #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (max-width: 700px) { .progress { grid-template-columns: 1fr 1fr; } }
+.legend, .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; font-size: 12px; }
+.acts .lbl, .legend .lbl { color: var(--muted); margin-right: 4px; }
+.act { padding: 1px 7px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+.act.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+/* 영역 태그 */
+.tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; font-weight: 700; border: 1px solid; white-space: nowrap; }
+.tag.prod { color: var(--c-prod); border-color: var(--c-prod); }
+.tag.inv { color: var(--c-inv); border-color: var(--c-inv); }
+.tag.qual { color: var(--c-qual); border-color: var(--c-qual); }
+.tag.maint { color: var(--c-maint); border-color: var(--c-maint); }
+.tag.ext { color: var(--warn); border-color: var(--warn); }   /* 바깥 세계(가짜 SAP) */
+
+/* ========== 4. 단계 카드 ========== */
+.step { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; background: var(--panel2); }
+.step:last-child { margin-bottom: 0; }
+.step.done { border-left: 4px solid var(--ok); }
+.step.current { border-left: 4px solid var(--accent); }
+.step.locked { opacity: .55; }
+.step header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.step h3 { font-size: 14px; margin: 0; }
+.step .sid { font-weight: 800; color: var(--accent); }
+.step.done .sid::after { content: " ✔"; color: var(--ok); }
+.step .desc { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.row label { font-size: 12px; color: var(--muted); }
+.err { color: var(--err); font-size: 12px; min-height: 0; }
+.err:not(:empty) { margin-top: 6px; }
+/* 부팅 실패(sql.js 로드 실패 등) 전체 폭 에러 박스 — Design Ref: §6 */
+.boot-err { margin: 12px; padding: 14px 16px; border: 1px solid var(--err); border-radius: 8px; color: var(--err); background: var(--panel); font-size: 14px; }
+.note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.req { font-size: 12px; margin-top: 6px; }
+.op-table input { width: 60px; }
+/* Design Ref: §5.6 — S0 가짜 SAP는 점선 테두리 = MES 바깥 세계 */
+.step.ext { border: 1px dashed var(--warn); }
+.step.ext .sid { color: var(--warn); }
+select {
+  padding: 4px 6px; border-radius: 5px; border: 1px solid var(--border);
+  background: var(--panel2); color: var(--text); font: inherit; font-size: 13px;
+}
+select:disabled { opacity: .45; }
+.chk { font-size: 12px; color: var(--muted); }
+.chk.ok { color: var(--ok); font-weight: 700; }
+td.wrap { white-space: normal; font-size: 11px; color: var(--muted); }
+.box-scroll { max-height: 260px; overflow-y: auto; }
+.op-table tr.active td { background: var(--flash); }
+details.master summary { cursor: pointer; color: var(--accent); font-size: 12px; margin-top: 8px; }
+details.master table { margin-top: 6px; }
+details.master h4 { margin: 10px 0 2px; font-size: 12px; color: var(--muted); }
+
+/* ========== 5. 현황판 ========== */
+.card-title { font-size: 13px; font-weight: 700; margin: 0 0 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.wo-grid { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px; font-size: 13px; }
+.wo-grid dt { color: var(--muted); }
+.wo-grid dd { margin: 0; font-weight: 600; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; border: 1px solid var(--border); }
+.chip.RELEASED { color: var(--warn); border-color: var(--warn); }
+.chip.RUNNING, .chip.OPS_DONE { color: var(--accent); border-color: var(--accent); }
+.chip.INSPECTED { color: var(--c-qual); border-color: var(--c-qual); }
+.chip.COMPLETED { color: var(--ok); border-color: var(--ok); }
+.chip.Y { color: var(--ok); border-color: var(--ok); }
+.chip.N { color: var(--muted); }
+.eq-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.eq { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+.eq b { display: block; font-size: 13px; }
+.eq.IDLE .st { color: var(--muted); }
+.eq.CHECKED { border-color: var(--accent); } .eq.CHECKED .st { color: var(--accent); }
+.eq.RUNNING { border-color: var(--ok); } .eq.RUNNING .st { color: var(--ok); }
+.eq.RUNNING .st::before { content: "● "; animation: pulse 1s infinite; }
+tr.flash td { animation: flash .8s ease-out; }
+@keyframes flash { from { background: var(--flash); } to { background: transparent; } }
+.scroll-x { overflow-x: auto; }
+.empty { color: var(--muted); font-size: 12px; padding: 6px 0; }
+
+/* KPI 카드 */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (max-width: 700px) { .kpis { grid-template-columns: 1fr; } }
+.kpi { border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--panel2); }
+.kpi .kn { font-weight: 700; font-size: 13px; }
+.kpi .src { white-space: nowrap; display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
+.kpi .src.iso { color: var(--ok); border-color: var(--ok); }
+.kpi-big { font-size: 26px; font-weight: 800; margin: 4px 0 0; }
+.kpi .cum { font-size: 12px; color: var(--muted); }
+.kpi .f { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.kpi .fn { font-size: 11px; margin-top: 2px; }
+.kpi .mean { font-size: 12px; margin-top: 6px; }
+.kpi .warnline { font-size: 11px; color: var(--warn); margin-top: 4px; }
+.bar { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 4px; font-size: 11px; margin-top: 3px; }
+.bar .track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--accent); }
+.kpi-note { font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+/* ========== 6. 해설창 / 로그 / 스크립트 ========== */
+.ipo { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 8px; align-items: stretch; }
+@media (max-width: 900px) { .ipo { grid-template-columns: 1fr; } .ipo .arrow { transform: rotate(90deg); text-align: center; } }
+.ipo .box { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--panel2); }
+.ipo .box h4 { margin: 0 0 4px; font-size: 13px; }
+.ipo .box p { margin: 0; font-size: 13px; }
+.ipo .arrow { align-self: center; font-size: 20px; color: var(--muted); }
+.iso { margin-top: 10px; font-size: 13px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 0 6px 6px 0; }
+.tip { margin-top: 8px; font-size: 13px; color: var(--muted); }
+/* D-1: 버튼이 실행한 SQL */
+details.sql-trace { margin-top: 8px; }
+details.sql-trace summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 700; }
+details.sql-trace pre {
+  margin: 6px 0 0; padding: 8px 10px; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px;
+  font: 12px/1.45 Consolas, "D2Coding", monospace; white-space: pre-wrap; overflow-x: auto;
+}
+details.sql-trace .bind { color: var(--muted); }
+/* IF 모니터 — Design Ref: §5.6 */
+.if-res { font-weight: 700; }
+.if-res.S { color: var(--ok); } .if-res.E { color: var(--err); } .if-res.Z { color: var(--muted); }
+.if-cnt.N { color: var(--accent); font-weight: 700; } .if-cnt.E { color: var(--err); font-weight: 700; } .if-cnt.P { color: var(--warn); font-weight: 700; }
+.tabs { display: flex; gap: 6px; margin: 12px 0 6px; }
+.tabs button { font-size: 12px; padding: 3px 10px; }
+.tabs button:not(.on) { background: transparent; color: var(--text); border-color: var(--border); }
+label.toggle { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+label.toggle.on { color: var(--err); font-weight: 700; }
+td details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+td details pre { margin: 4px 0 0; font: 11px/1.4 Consolas, monospace; white-space: pre-wrap; max-width: 520px; max-height: 220px; overflow: auto; }
+/* DB 툴 — Design Ref: §5.6 */
+#sqlExamples button { font-size: 12px; padding: 3px 10px; }
+textarea#sqlInput {
+  width: 100%; min-height: 130px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel2); color: var(--text); font: 13px/1.5 Consolas, "D2Coding", monospace; resize: vertical;
+}
+.sql-err { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--err); border-radius: 6px; color: var(--err); font-size: 13px; white-space: pre-wrap; }
+.sql-set { margin-top: 8px; max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+.sql-set td { font: 12px Consolas, monospace; }
+.sql-null { color: var(--muted); font-style: italic; }
+.log { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; font-size: 12px; }
+.log li { padding: 3px 0; border-bottom: 1px dashed var(--border); display: flex; gap: 8px; align-items: center; }
+.log time { color: var(--muted); }
+details.script summary { cursor: pointer; font-weight: 700; }
+details.script .body { margin-top: 10px; font-size: 13px; }
+details.script h4 { margin: 14px 0 4px; color: var(--accent); }
+details.script p { margin: 4px 0; }
+.bottom { display: grid; gap: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== 헤더 ===== -->
+  <header class="top">
+    <div>
+      <h1>🏭 스마트 소형 모터 조립 공장 <span class="sub">PLANT-01 · <abbr title="Manufacturing Execution System: 제조실행시스템">MES</abbr>(제조실행시스템) 표준 흐름 시뮬레이터 · + 단계(SQL · SAP-IF)</span></h1>
+      <div class="sub">기준: <abbr title="ISA-95. 기업 경영 시스템(ERP)과 제조 현장 시스템(MES)을 잇는 국제 표준">ISO/IEC 62264(ISA-95)</abbr> · <abbr title="제조 운영 관리용 핵심성과지표 국제 표준">ISO 22400</abbr> KPI · 저장소: SQLite(sql.js) — 버튼을 누를 때마다 DB에 행이 남습니다</div>
+    </div>
+    <span class="spacer"></span>
+    <span id="saveBadge" class="badge">💾 자동 저장</span>
+    <button id="themeBtn" class="ghost" type="button">☀️ 라이트</button>
+    <button class="danger" type="button" data-action="reset">⟲ DB 초기화</button>
+  </header>
+
+  <!-- ===== 상단: 진행 바 (Design Ref: §5.3 — 칸 번호는 DB에서 판정) ===== -->
+  <section class="panel">
+    <h2>ISO/IEC 62264 전체 흐름 <span class="sub" style="font-weight:400;color:var(--muted)">— 불이 들어온 칸이 지금 진행 중인 단계</span></h2>
+    <ol id="progress" class="progress"></ol>
+    <div id="acts" class="acts"></div>
+    <div class="legend"><span class="lbl">영역:</span>
+      <span class="tag prod">생산(Production)</span>
+      <span class="tag inv">자재/물류(Inventory)</span>
+      <span class="tag qual">품질(Quality)</span>
+      <span class="tag maint">설비/보전(Maintenance)</span>
+      <span class="tag ext">바깥 세계(SAP)</span>
+    </div>
+  </section>
+
+  <div class="grid">
+    <!-- ===== 좌측: 실행 패널 ===== -->
+    <section class="panel" id="stepsPanel">
+      <h2>▶ 단계별 실행 패널 <span class="sub" style="font-weight:400;color:var(--muted)">S0에서 오더를 만들고 위에서부터 순서대로</span></h2>
+
+      <article class="step ext" data-step="S0">
+        <header><span class="sid">S0</span><h3>🌐 가짜 SAP — 생산오더 생성</h3><span class="tag ext">바깥 세계</span></header>
+        <p class="desc">실무에선 SAP 화면에서 생산계획 담당자가 만듭니다. MES는 SAP를 직접 보지 못하고, IS(인터페이스 서버)를 거쳐서만 받습니다.</p>
+        <div class="row">
+          <label for="inSapQty">수량(GAMNG, 대)</label><input id="inSapQty" type="number" min="1" max="1000" step="1" value="100">
+          <button type="button" data-action="sapCreateOrder">SAP 생산오더 생성</button>
+        </div>
+        <div class="scroll-x"><table>
+          <thead><tr><th>AUFNR(오더번호)</th><th>MATNR(품목)</th><th>GAMNG(수량)</th><th>GSTRP~GLTRP(기간)</th><th>MES로 전달</th></tr></thead>
+          <tbody id="sapRows"></tbody>
+        </table></div>
+        <div class="err" data-err="S0"></div>
+      </article>
+
+      <article class="step" data-step="S1">
+        <header><span class="sid">S1</span><h3>기준정보</h3><span class="tag prod">생산</span><span class="tag inv">자재</span></header>
+        <p class="desc">무엇을(품목) · 어떤 부품으로(<abbr title="Bill of Materials">BOM</abbr>) · 어떤 순서로(Routing) · 어떤 기계에서(설비) · 누가(작업자) 만드는지. 시작할 때 DB에 이미 들어 있습니다.</p>
+        <details class="master" id="masterDetails"><summary>기준정보 표 펼치기 (ITEM / BOM / ROUTING / EQUIPMENT / WORKER)</summary><div id="masterTables"></div></details>
+      </article>
+
+      <article class="step" data-step="S2">
+        <header><span class="sid">S2</span><h3>① 작업지시 — 생산오더 수신 → 확정</h3><span class="tag prod">생산</span></header>
+        <p class="desc">SAP 생산오더를 IF로 받아 인터페이스 테이블(IF_PROD_ORDER)에 쌓고, 현장이 확정하면 작업지시(WORK_ORDER)가 됩니다.</p>
+        <div class="row">
+          <button type="button" data-if-run="IF-PP-001">생산오더 수신 (IF-PP-001)</button>
+          <span class="note">아래 IF 모니터의 [실행]과 같은 함수(runIf)를 부릅니다</span>
+        </div>
+        <div class="row">
+          <label for="selOrder">수신한 오더</label><select id="selOrder"></select>
+          <button type="button" data-action="confirmWo">작업지시 확정</button>
+        </div>
+        <div id="reqPreview" class="req"></div>
+        <div class="err" data-err="S2"></div>
+      </article>
+
+      <article class="step" data-step="S3">
+        <header><span class="sid">S3</span><h3>② 작업 준비 — 불출 · 설비점검 · 작업자 배치</h3><span class="tag inv">자재</span><span class="tag maint">설비</span><span class="tag prod">생산</span></header>
+        <p class="desc">세 가지는 순서와 상관없습니다. 셋 다 끝나야 착수할 수 있습니다. 불출은 창고(WH)에서 라인(LINE)으로 자재 Lot을 옮기는 일입니다(먼저 들어온 Lot부터 = FIFO).</p>
+        <div class="row"><button type="button" data-action="issueMat">②-a 불출</button><span class="chk" id="chkIssue"></span></div>
+        <div id="issueResult" class="req"></div>
+        <div class="row"><button type="button" data-action="checkEquip">②-b 설비 점검</button><span class="chk" id="chkEquip"></span></div>
+        <div class="row" id="assignRow"></div>
+        <div class="err" data-err="S3"></div>
+      </article>
+
+      <article class="step" data-step="S4">
+        <header><span class="sid">S4</span><h3>③ 착수 — 생산 Lot 생성</h3><span class="tag prod">생산</span><span class="tag inv">자재</span></header>
+        <p class="desc">라인에 있는 자재 Lot을 투입하면서 생산 Lot(PROD_LOT)이 태어납니다. 어느 자재 Lot이 들어갔는지는 LOT_INPUT에 남습니다(생산 Lot ↔ 자재 Lot, M:N).</p>
+        <div class="row">
+          <label for="inPbt"><abbr title="Planned Busy Time: 계획가동시간">PBT</abbr>(계획가동, 분)</label><input id="inPbt" type="number" min="1" max="1440" value="480">
+          <label for="inDown">비가동(분)</label><input id="inDown" type="number" min="0" value="30">
+          <label for="inPri"><abbr title="Planned Run time per Item: 1대당 표준 작업시간">PRI</abbr>(분/대)</label><input id="inPri" type="number" min="0.1" max="60" step="0.1" value="4">
+        </div>
+        <div class="row"><button type="button" data-action="startProd">③ 착수</button><span class="note">LINE 재고 차감 · 생산 Lot 생성 · EQ-01 가동</span></div>
+        <div class="err" data-err="S4"></div>
+      </article>
+
+      <article class="step" data-step="S5">
+        <header><span class="sid">S5</span><h3>④ 공정 실적</h3><span class="tag prod">생산</span><span class="tag qual">품질</span></header>
+        <p class="desc"><abbr title="Operation: 공정">OP</abbr> 10 → 20 → 30 순서로 실적을 입력합니다. 양품 + 불량 = 투입량. 양품만 다음 공정으로 넘어갑니다.</p>
+        <div class="scroll-x">
+          <table class="op-table">
+            <thead><tr><th>공정</th><th>설비 · 검사</th><th>작업자</th><th>투입</th><th>양품</th><th>불량</th><th></th><th>결과</th></tr></thead>
+            <tbody id="opRows"></tbody>
+          </table>
+        </div>
+        <div class="err" data-err="S5"></div>
+      </article>
+
+      <article class="step" data-step="S6">
+        <header><span class="sid">S6</span><h3>⑤ 최종검사</h3><span class="tag qual">품질</span></header>
+        <p class="desc">마지막 공정을 통과한 양품을 출하 기준으로 검사합니다. 여기서 걸러진 수량은 입고되지 않습니다.</p>
+        <div class="row">
+          <span class="note" style="margin:0">검사수량 <b id="inspQty">—</b></span>
+          <label for="inFail">불합격</label><input id="inFail" type="number" min="0" step="1" value="0">
+          <span class="note" style="margin:0">합격 <b id="passQty">—</b></span>
+          <button type="button" data-action="inspectFinal">⑤ 최종검사 완료</button>
+        </div>
+        <div class="err" data-err="S6"></div>
+      </article>
+
+      <article class="step" data-step="S7">
+        <header><span class="sid">S7</span><h3>⑥ 생산입고</h3><span class="tag inv">자재</span><span class="tag prod">생산</span></header>
+        <p class="desc">합격품을 완제품 창고(FG)에 넣고 작업지시를 마감합니다. 실적은 아래 IF 모니터의 송신 3종(불출·공정 실적·생산입고)으로 SAP에 보고됩니다.</p>
+        <button type="button" data-action="receiveFg">⑥ 생산입고</button>
+        <div id="s7Note" class="note"></div>
+        <div class="err" data-err="S7"></div>
+      </article>
+    </section>
+
+    <!-- ===== 우측: 현황판 (모두 SELECT 결과) ===== -->
+    <section class="stack">
+      <div class="panel">
+        <p class="card-title">📋 작업지시(WORK_ORDER) <span class="tag prod">생산</span></p>
+        <div id="woCard"></div>
+      </div>
+      <div class="panel">
+        <p class="card-title">📦 재고(STOCK) — 위치 × 품목 × Lot <span class="tag inv">자재/물류</span></p>
+        <div class="box-scroll"><table><thead><tr><th>위치</th><th>품목</th><th>Lot</th><th style="text-align:right">수량</th></tr></thead><tbody id="invRows"></tbody></table></div>
+      </div>
+      <div class="panel">
+        <p class="card-title">⚙️ 설비(EQUIPMENT) <span class="tag maint">설비/보전</span></p>
+        <div id="eqList" class="eq-list"></div>
+      </div>
+      <div class="panel">
+        <p class="card-title">🧬 Lot 족보 — 자재 Lot → 생산 Lot → 공정 → 검사 → 완제품 <span class="tag prod">생산</span><span class="tag qual">품질</span></p>
+        <div class="scroll-x"><table>
+          <thead><tr><th>생산 Lot</th><th>작업지시 / SAP 오더</th><th>투입 자재 Lot</th><th>OP10</th><th>OP20</th><th>OP30</th><th>검사 합/불</th><th>완제품</th><th>상태</th></tr></thead>
+          <tbody id="genRows"></tbody>
+        </table></div>
+      </div>
+      <div class="panel">
+        <p class="card-title">📊 ISO 22400 KPI(핵심성과지표) — V_WO_KPI_BASE 뷰로 계산</p>
+        <div id="kpiCards" class="kpis"></div>
+        <div class="kpi-note">※ 큰 숫자 = 가장 최근 완료 Lot, 작은 숫자 = 완료된 모든 Lot 누적(SUM으로 다시 계산).<br>※ GQ(양품수량) = 최종검사 합격수량, PQ(생산수량) = OP10 투입수량.<br>※ 실무 OEE는 설비별로 계산하고 보통 병목 설비 기준으로 봅니다. 여기서는 라인 3공정을 설비 1대로 단순화했습니다.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== IF 모니터 (Design Ref: §5.1 · §5.6) ===== -->
+  <section class="panel" id="ifPanel" style="margin-bottom:12px">
+    <h2>🔌 IF 모니터 <span class="sub" style="font-weight:400;color:var(--muted)">MES ↔ 가짜 IS ↔ 가짜 SAP · 모든 실행은 runIf() 하나를 거칩니다</span></h2>
+    <div class="row">
+      <button type="button" class="ghost" id="schedBtn">⏱ 스케줄러 OFF</button>
+      <span class="note" style="margin:0" id="schedInfo"></span>
+    </div>
+    <div class="row">
+      <label class="toggle" id="isFailLabel"><input type="checkbox" id="isFailToggle"> IS 응답을 <b>500 실패</b>로 만들기</label>
+      <span class="note" style="margin:0">켜면 모든 IS 호출이 500을 돌려줍니다 → 송신 대상 행은 IF_FLAG = E. 끄고 다시 실행하면 재전송(재시도 횟수 +1)</span>
+    </div>
+    <div class="scroll-x"><table>
+      <thead><tr><th>IF_ID</th><th>이름</th><th>방향</th><th>IS 주소</th><th>대상 테이블</th><th title="N 미송신 / E 에러 / P 송신중">대기 N · E · P</th><th>마지막 결과</th><th></th></tr></thead>
+      <tbody id="ifRows"></tbody>
+    </table></div>
+    <div class="tabs" id="histTabs">
+      <button type="button" data-hist="send">송신 이력(SEND_HISTORY)</button>
+      <button type="button" data-hist="recv">수신 이력(RECEIVE_HISTORY)</button>
+      <button type="button" data-hist="is">IS 로그(MOCK_IS_LOG)</button>
+    </div>
+    <div class="scroll-x"><table>
+      <thead id="histHead"></thead>
+      <tbody id="histRows"></tbody>
+    </table></div>
+  </section>
+
+  <!-- ===== DB 툴 (Design Ref: §5.6) ===== -->
+  <section class="panel" id="dbPanel" style="margin-bottom:12px">
+    <h2>🗄️ DB 툴 <span class="sub" style="font-weight:400;color:var(--muted)">SQLite · 자동 커밋(DBeaver 기본값과 같음) · 쓰기 문장도 실행됩니다 — 망가지면 ⟲ DB 초기화</span></h2>
+    <div class="row" id="sqlExamples"></div>
+    <textarea id="sqlInput" spellcheck="false" placeholder="SELECT * FROM WORK_ORDER;    ← 예제 버튼을 누르거나 직접 입력 후 Ctrl+Enter"></textarea>
+    <div class="row">
+      <button type="button" id="sqlRun">▶ 실행 (Ctrl+Enter)</button>
+      <button type="button" class="ghost" id="dbDownload">⬇ DB 다운로드 (.sqlite)</button>
+      <span class="note" style="margin:0" id="sqlStatus"></span>
+    </div>
+    <div id="sqlResult"></div>
+  </section>
+
+  <!-- ===== 하단: 해설창 / 로그 / 스크립트 ===== -->
+  <div class="bottom">
+    <section class="panel">
+      <h2>🔎 방금 누른 버튼 해설 <span id="explainTitle" class="sub" style="font-weight:400;color:var(--muted)"></span></h2>
+      <div id="explain"></div>
+    </section>
+    <section class="panel">
+      <h2>📝 이벤트 로그(EVENT_LOG) <span class="sub" style="font-weight:400;color:var(--muted)">최신순 · 최근 60건</span></h2>
+      <ul id="log" class="log"></ul>
+    </section>
+    <section class="panel">
+      <details class="script">
+        <summary>🎤 3분 핵심 설명 스크립트 (이 화면을 눌러가며 남에게 설명할 때)</summary>
+        <div class="body">
+          <h4>0:00 ~ 0:20 · 큰 그림</h4>
+          <p>"MES는 ERP(SAP)가 세운 계획을 공장 바닥에서 실제로 돌리고, 그 결과를 다시 SAP로 올려보내는 시스템입니다. 그리고 이 화면은 버튼을 누를 때마다 DB에 무슨 행이 남는지까지 보여줍니다."</p>
+          <h4>0:20 ~ 0:50 · S0 → ① 작업지시</h4>
+          <p>"SAP에서 생산오더가 만들어지면 MES는 IS를 거쳐 그걸 받아 인터페이스 테이블에 쌓습니다. 현장이 확정하는 순간 작업지시(WORK_ORDER)가 생깁니다. SAP 오더번호(AUFNR)는 작업지시에 그대로 붙어 다닙니다. 나중에 실적을 보고할 때 이 번호로 짝을 맞추기 때문입니다."</p>
+          <h4>0:50 ~ 1:30 · ② 작업 준비 → ③ 착수</h4>
+          <p>"구매입고는 이미 ERP에서 끝났습니다. MES는 창고 자재를 라인으로 옮기는 '불출'만 합니다. 설비를 점검하고 작업자를 배치한 뒤 착수하면 생산 Lot이 태어나고, 어느 자재 Lot이 들어갔는지 LOT_INPUT에 남습니다. 추적은 여기서 시작됩니다."</p>
+          <h4>1:30 ~ 2:20 · ④ 공정 실적 → ⑤ 최종검사</h4>
+          <p>"공정마다 실적이 한 줄씩 쌓이고, 양품만 다음 공정으로 갑니다. 최종검사에서 한 번 더 걸러진 합격품만 입고됩니다."</p>
+          <h4>2:20 ~ 3:00 · ⑥ 생산입고 + ⑦ KPI</h4>
+          <p>"생산입고로 족보가 완성됩니다. 불량이 터져도 SQL 한 문장으로 '어느 자재 Lot → 어느 생산 Lot → 어느 공정'을 거꾸로 따라갈 수 있습니다. KPI는 저장하지 않고 이 행들을 모아 그때그때 계산합니다."</p>
+          <p><b>마무리 한 줄:</b> "MES는 <u>계획 수신 → 실행 기록 → 실적 송신</u>을 한 바퀴 돌리는 시스템이고, 그 한 바퀴는 전부 DB 행으로 남습니다."</p>
+        </div>
+      </details>
+    </section>
+  </div>
+</div>
+
+<!-- =====================================================================
+ * DDL — Design Ref: §3.3. 새 DB를 만들 때 createFreshDb가 이 블록을 그대로 실행한다.
+ * 저장된 DB를 열 때는 이 블록의 테이블·뷰 이름이 전부 있는지 hasFullSchema로 검증한다.
+ * 타입은 Oracle 감각으로 적었다(SQLite는 타입 검사가 느슨해 그대로 받음). 날짜는 TEXT(ISO 문자열).
+ * ===================================================================== -->
+<script type="text/plain" id="ddl">
+-- ===== 기준정보 =====
+CREATE TABLE ITEM (
+  ITEM_CD    VARCHAR(20) PRIMARY KEY,
+  ITEM_NM    VARCHAR(100) NOT NULL,
+  ITEM_TYPE  VARCHAR(2)  NOT NULL,          -- RM 원자재 / FG 완제품
+  UNIT       VARCHAR(5)  NOT NULL DEFAULT 'EA'
+);
+CREATE TABLE BOM (
+  PARENT_ITEM_CD VARCHAR(20) NOT NULL REFERENCES ITEM(ITEM_CD),
+  CHILD_ITEM_CD  VARCHAR(20) NOT NULL REFERENCES ITEM(ITEM_CD),
+  QTY_PER        NUMBER      NOT NULL,
+  PRIMARY KEY (PARENT_ITEM_CD, CHILD_ITEM_CD)
+);
+CREATE TABLE EQUIPMENT (
+  EQUIP_CD  VARCHAR(10) PRIMARY KEY,
+  EQUIP_NM  VARCHAR(50) NOT NULL,
+  STATUS    VARCHAR(10) NOT NULL DEFAULT 'IDLE'   -- IDLE / CHECKED / RUNNING
+);
+CREATE TABLE ROUTING (
+  ITEM_CD   VARCHAR(20) NOT NULL REFERENCES ITEM(ITEM_CD),
+  OP_SEQ    INTEGER     NOT NULL,                 -- 10, 20, 30
+  OP_CD     VARCHAR(10) NOT NULL,                 -- OP10 …
+  OP_NM     VARCHAR(50) NOT NULL,
+  EQUIP_CD  VARCHAR(10) NOT NULL REFERENCES EQUIPMENT(EQUIP_CD),
+  INSP_NM   VARCHAR(50),
+  PRIMARY KEY (ITEM_CD, OP_SEQ)
+);
+CREATE TABLE WORKER (
+  WORKER_ID VARCHAR(10) PRIMARY KEY,
+  WORKER_NM VARCHAR(30) NOT NULL,
+  SHIFT_CD  VARCHAR(2)  NOT NULL,                 -- A/B 조 (근무표 단순화)
+  SKILL_OP  VARCHAR(10)                           -- 주 담당 공정 (기본 배치에 사용)
+);
+
+-- ===== 재고·채번 =====
+CREATE TABLE STOCK (
+  LOC_CD  VARCHAR(5)  NOT NULL,                   -- WH 창고 / LINE 라인 / FG 완제품창고
+  ITEM_CD VARCHAR(20) NOT NULL REFERENCES ITEM(ITEM_CD),
+  LOT_NO  VARCHAR(30) NOT NULL,                   -- 자재 Lot 또는 생산 Lot
+  QTY     NUMBER      NOT NULL DEFAULT 0,
+  PRIMARY KEY (LOC_CD, ITEM_CD, LOT_NO)
+);
+CREATE TABLE DOC_SEQ (
+  PREFIX  VARCHAR(5) NOT NULL,
+  YYMMDD  VARCHAR(6) NOT NULL,
+  LAST_NO INTEGER    NOT NULL,
+  PRIMARY KEY (PREFIX, YYMMDD)
+);
+
+-- ===== IF 수신(인터페이스) =====
+CREATE TABLE IF_PROD_ORDER (
+  ORDER_NO    VARCHAR(12) PRIMARY KEY,            -- SAP AUFNR
+  ITEM_CD     VARCHAR(20) NOT NULL,               -- SAP MATNR
+  ORDER_QTY   NUMBER      NOT NULL,               -- SAP GAMNG
+  START_DT    VARCHAR(10),                        -- SAP GSTRP
+  END_DT      VARCHAR(10),                        -- SAP GLTRP
+  RCV_ID      INTEGER     REFERENCES RECEIVE_HISTORY(RCV_ID),
+  CONFIRM_YN  CHAR(1)     NOT NULL DEFAULT 'N',
+  RCV_AT      TEXT        NOT NULL
+);
+
+-- ===== 업무 =====
+CREATE TABLE WORK_ORDER (
+  WO_NO        VARCHAR(20) PRIMARY KEY,
+  ORDER_NO     VARCHAR(12) NOT NULL UNIQUE REFERENCES IF_PROD_ORDER(ORDER_NO),
+  ITEM_CD      VARCHAR(20) NOT NULL REFERENCES ITEM(ITEM_CD),
+  PLAN_QTY     NUMBER      NOT NULL,
+  STATUS       VARCHAR(12) NOT NULL,              -- RELEASED/RUNNING/OPS_DONE/INSPECTED/COMPLETED
+  PBT          INTEGER,  DOWNTIME INTEGER,  PRI NUMBER,   -- ③ 착수 시 입력 (KPI용)
+  RELEASED_AT  TEXT NOT NULL, STARTED_AT TEXT, COMPLETED_AT TEXT
+);
+CREATE TABLE MAT_ISSUE (
+  ISSUE_NO     VARCHAR(20) NOT NULL,
+  ISSUE_SEQ    INTEGER     NOT NULL,
+  WO_NO        VARCHAR(20) NOT NULL REFERENCES WORK_ORDER(WO_NO),
+  ITEM_CD      VARCHAR(20) NOT NULL,
+  MAT_LOT_NO   VARCHAR(30) NOT NULL,
+  QTY          NUMBER      NOT NULL,
+  ISSUED_AT    TEXT        NOT NULL,
+  IF_FLAG      CHAR(1)     NOT NULL DEFAULT 'N',  -- N 미송신 / P 송신중 / Y 완료 / E 에러
+  IF_BATCH_ID  VARCHAR(30),
+  IF_RETRY_CNT INTEGER     NOT NULL DEFAULT 0,
+  PRIMARY KEY (ISSUE_NO, ISSUE_SEQ)
+);
+CREATE TABLE EQUIP_CHECK (
+  WO_NO      VARCHAR(20) NOT NULL REFERENCES WORK_ORDER(WO_NO),
+  EQUIP_CD   VARCHAR(10) NOT NULL REFERENCES EQUIPMENT(EQUIP_CD),
+  RESULT     VARCHAR(2)  NOT NULL,                -- OK / NG (+ 단계에서는 OK만)
+  CHECKED_AT TEXT        NOT NULL,
+  PRIMARY KEY (WO_NO, EQUIP_CD)
+);
+CREATE TABLE WORKER_ASSIGN (
+  WO_NO       VARCHAR(20) NOT NULL REFERENCES WORK_ORDER(WO_NO),
+  OP_CD       VARCHAR(10) NOT NULL,
+  WORKER_ID   VARCHAR(10) NOT NULL REFERENCES WORKER(WORKER_ID),
+  ASSIGNED_AT TEXT        NOT NULL,
+  PRIMARY KEY (WO_NO, OP_CD)
+);
+CREATE TABLE PROD_LOT (
+  LOT_NO     VARCHAR(20) PRIMARY KEY,
+  WO_NO      VARCHAR(20) NOT NULL UNIQUE REFERENCES WORK_ORDER(WO_NO),
+  ITEM_CD    VARCHAR(20) NOT NULL,
+  START_QTY  NUMBER      NOT NULL,
+  CREATED_AT TEXT        NOT NULL
+);
+CREATE TABLE LOT_INPUT (
+  PROD_LOT_NO VARCHAR(20) NOT NULL REFERENCES PROD_LOT(LOT_NO),
+  ITEM_CD     VARCHAR(20) NOT NULL,
+  MAT_LOT_NO  VARCHAR(30) NOT NULL,
+  QTY         NUMBER      NOT NULL,
+  PRIMARY KEY (PROD_LOT_NO, ITEM_CD, MAT_LOT_NO)
+);
+CREATE TABLE OPER_RESULT (
+  LOT_NO       VARCHAR(20) NOT NULL REFERENCES PROD_LOT(LOT_NO),
+  OP_SEQ       INTEGER     NOT NULL,
+  OP_CD        VARCHAR(10) NOT NULL,
+  EQUIP_CD     VARCHAR(10) NOT NULL,
+  WORKER_ID    VARCHAR(10) NOT NULL,
+  IN_QTY       NUMBER NOT NULL, GOOD_QTY NUMBER NOT NULL, DEFECT_QTY NUMBER NOT NULL,
+  DONE_AT      TEXT NOT NULL,
+  IF_FLAG      CHAR(1) NOT NULL DEFAULT 'N', IF_BATCH_ID VARCHAR(30), IF_RETRY_CNT INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (LOT_NO, OP_SEQ),
+  CHECK (IN_QTY = GOOD_QTY + DEFECT_QTY)
+);
+CREATE TABLE INSPECTION (
+  INSP_NO  VARCHAR(20) PRIMARY KEY,
+  LOT_NO   VARCHAR(20) NOT NULL UNIQUE REFERENCES PROD_LOT(LOT_NO),
+  INSP_QTY NUMBER NOT NULL, PASS_QTY NUMBER NOT NULL, FAIL_QTY NUMBER NOT NULL,
+  INSP_AT  TEXT NOT NULL,
+  CHECK (INSP_QTY = PASS_QTY + FAIL_QTY)
+);
+CREATE TABLE FG_RECEIPT (
+  RCPT_NO      VARCHAR(20) PRIMARY KEY,
+  WO_NO        VARCHAR(20) NOT NULL UNIQUE REFERENCES WORK_ORDER(WO_NO),
+  LOT_NO       VARCHAR(20) NOT NULL REFERENCES PROD_LOT(LOT_NO),
+  ITEM_CD      VARCHAR(20) NOT NULL,
+  QTY          NUMBER      NOT NULL,
+  RCPT_AT      TEXT        NOT NULL,
+  IF_FLAG      CHAR(1) NOT NULL DEFAULT 'N', IF_BATCH_ID VARCHAR(30), IF_RETRY_CNT INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE EVENT_LOG (
+  LOG_ID INTEGER PRIMARY KEY AUTOINCREMENT,       -- Oracle: SEQUENCE / MSSQL: IDENTITY
+  TS     TEXT NOT NULL, AREA VARCHAR(5) NOT NULL, MSG VARCHAR(400) NOT NULL
+);
+
+-- ===== IF 메타 (준의 실무 구조) =====
+CREATE TABLE IF_MASTER (
+  IF_ID       VARCHAR(20) PRIMARY KEY,
+  IF_NM       VARCHAR(50) NOT NULL,
+  DIRECTION   VARCHAR(3)  NOT NULL,               -- RCV 수신 / SND 송신
+  HTTP_METHOD VARCHAR(6)  NOT NULL,               -- GET / POST
+  IS_URL      VARCHAR(200) NOT NULL,
+  FETCH_SIZE  INTEGER     NOT NULL DEFAULT 100,   -- 한 번에 가져올/보낼 최대 건수
+  USE_YN      CHAR(1)     NOT NULL DEFAULT 'Y'    -- 스케줄러 대상 여부
+);
+CREATE TABLE IF_MASTER_DETAIL (                    -- GET 수신 매핑: IS JSON 필드 → MES 칼럼
+  IF_ID      VARCHAR(20) NOT NULL REFERENCES IF_MASTER(IF_ID),
+  SEQ        INTEGER     NOT NULL,
+  JSON_FIELD VARCHAR(30) NOT NULL,
+  MES_COLUMN VARCHAR(30) NOT NULL,
+  PRIMARY KEY (IF_ID, SEQ)
+);
+CREATE TABLE IF_TRANSMIT (                         -- 송신 SQL 4종 (모두 한 문장)
+  IF_ID         VARCHAR(20) PRIMARY KEY REFERENCES IF_MASTER(IF_ID),
+  TARGET_TABLE  VARCHAR(30),                       -- 수신: 넣을 테이블(엔진이 사용) / 송신: 대기 건수 집계·화면 표시용
+  PRE_SQL       TEXT,                              -- 전처리: 송신 대상 점유 (UPDATE … IF_FLAG='P')
+  SELECT_SQL    TEXT,                              -- 페이로드 조회 (칼럼 별칭 = JSON 필드명)
+  POST_OK_SQL   TEXT,                              -- 후처리(성공)
+  POST_FAIL_SQL TEXT                               -- 후처리(실패)
+);
+CREATE TABLE SEND_HISTORY (
+  SEND_ID     INTEGER PRIMARY KEY AUTOINCREMENT,
+  IF_ID       VARCHAR(20) NOT NULL, BATCH_ID VARCHAR(30) NOT NULL,
+  TRIGGER_BY  VARCHAR(5)  NOT NULL,                -- BTN / SCHED
+  ROW_CNT     INTEGER NOT NULL, REQ_BODY TEXT, HTTP_STATUS INTEGER, RES_BODY TEXT,
+  RESULT      CHAR(1) NOT NULL,                    -- S 성공 / E 실패 / Z 대상 없음
+  SENT_AT     TEXT NOT NULL
+);
+CREATE TABLE RECEIVE_HISTORY (
+  RCV_ID      INTEGER PRIMARY KEY AUTOINCREMENT,
+  IF_ID       VARCHAR(20) NOT NULL, TRIGGER_BY VARCHAR(5) NOT NULL,
+  ROW_CNT     INTEGER NOT NULL, RAW_BODY TEXT, HTTP_STATUS INTEGER,
+  RESULT      CHAR(1) NOT NULL, RCV_AT TEXT NOT NULL
+);
+
+-- ===== 바깥 세계 (실무 MES DB에는 없음. 가짜 IS와 S0 가짜 SAP 화면만 쓴다) =====
+CREATE TABLE MOCK_SAP_ORDER (
+  AUFNR VARCHAR(12) PRIMARY KEY, MATNR VARCHAR(20) NOT NULL, GAMNG NUMBER NOT NULL,
+  GSTRP VARCHAR(10), GLTRP VARCHAR(10),
+  DELIVERED_YN CHAR(1) NOT NULL DEFAULT 'N',       -- IS가 MES에 넘겼는지
+  CREATED_AT TEXT NOT NULL
+);
+CREATE TABLE MOCK_IS_LOG (
+  LOG_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+  METHOD VARCHAR(6), URL VARCHAR(200), REQ_BODY TEXT, HTTP_STATUS INTEGER, LOGGED_AT TEXT
+);
+
+-- ===== KPI 기초 뷰 (⑦: 저장하지 않음) =====
+CREATE VIEW V_WO_KPI_BASE AS
+SELECT w.WO_NO, p.LOT_NO, w.PLAN_QTY, f.QTY AS FG_QTY,
+       (SELECT o.IN_QTY FROM OPER_RESULT o WHERE o.LOT_NO = p.LOT_NO AND o.OP_SEQ = 10) AS PQ,
+       i.PASS_QTY AS GQ, w.PBT, w.DOWNTIME, w.PRI, w.COMPLETED_AT
+FROM WORK_ORDER w
+JOIN PROD_LOT p   ON p.WO_NO = w.WO_NO
+JOIN INSPECTION i ON i.LOT_NO = p.LOT_NO
+JOIN FG_RECEIPT f ON f.WO_NO = w.WO_NO
+WHERE w.STATUS = 'COMPLETED';
+</script>
+
+<script>
+'use strict';
+/* =====================================================================
+ * Design Ref: §9.1 — 단일 파일 안 섹션 = 레이어
+ *  [1] 상수·시드  [2] 유틸  [3] DB 레이어  [4] 조회 함수(Mapper)
+ *  [5] 도메인 액션  [5-1] 가짜 IS  [5-2] IF 엔진  [6] KPI  [7] 해설 사전  [8] 렌더  [9] 앱·이벤트
+ *  의존 방향: [9] → [5]·[5-2]·[4] → [3]. [8] 렌더는 vm과 자기 화면 상태(ui)만 읽는다
+ *  (순수 함수·상수 [1][2][6][7]·flowStepIndex는 사용 가능). [5]·[5-1]·[5-2]는 DOM 참조 금지.
+ *  업무 상태는 전부 DB에 있다. JS 메모리에는 화면 상태(ui)와 실행 상태(IF 잠금·실패 토글·스케줄러)만 둔다.
+ * ===================================================================== */
+
+/* =====================================================================
+ * [1] 상수 — 기준정보 시드, 진행 단계, 라벨
+ * ===================================================================== */
+const THEME_KEY = 'mes-plus2-theme';
+// Design Ref: §10 — DB 스냅샷 저장 키. 옛 'mes-plus2-v1'(JSON)은 읽지도 지우지도 않는다
+const DB_KEY = 'mes-plus2-db-v1';
+const SQLJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.17.0/';
+const LOG_VIEW_LIMIT = 60;
+const GENEALOGY_VIEW_LIMIT = 20;
+const SAP_VIEW_LIMIT = 10;
+const PCT_DIGITS = 2;
+const SAP_ORDER_START = 1000000001;   // 가짜 SAP 오더번호(AUFNR) 시작값
+const SAP_DUE_DAYS = 1;               // GLTRP(종료일) = 시작일 + 1일
+const LIMIT = Object.freeze({
+  planQty: { min: 1, max: 1000 },
+  pbt: { min: 1, max: 1440 },
+  pri: { min: 0, max: 60 },
+});
+
+const SEED = Object.freeze({
+  factory: { code: 'PLANT-01', name: '스마트 소형 모터 조립 공장' },
+  product: { code: 'MTR-100', name: '소형 BLDC 모터' },
+  bom: [
+    { code: 'RM-HSG', name: '하우징', easy: '모터 외곽 케이스', qtyPer: 1 },
+    { code: 'RM-STR', name: '스테이터', easy: '고정자 코일', qtyPer: 1 },
+    { code: 'RM-ROT', name: '로터', easy: '회전자', qtyPer: 1 },
+    { code: 'RM-BRG', name: '베어링', easy: '회전축 지지 부품', qtyPer: 2 },
+    { code: 'RM-CVR', name: '엔드커버', easy: '마감 뚜껑', qtyPer: 1 },
+  ],
+  routing: [
+    { op: 'OP10', name: '스테이터·로터 조립', eqCode: 'EQ-01', inspection: '외관 검사' },
+    { op: 'OP20', name: '하우징·베어링·커버 체결', eqCode: 'EQ-02', inspection: '치수/체결력 검사' },
+    { op: 'OP30', name: '성능 시험', eqCode: 'EQ-03', inspection: '회전수·소음 검사' },
+  ],
+  equipment: [
+    { code: 'EQ-01', name: '조립기' },
+    { code: 'EQ-02', name: '체결기' },
+    { code: 'EQ-03', name: '시험기' },
+  ],
+  defaults: { sapQty: 100, pbt: 480, downtime: 30, pri: 4, defects: [1, 1, 0], finalFail: 0 },
+});
+const FG_ITEM = SEED.product.code;
+
+/** Design Ref: §3.4 — 작업자(근무표 단순화). SKILL_OP = 작업자 배치 기본값 */
+const SEED_WORKERS = Object.freeze([
+  { id: 'W01', name: '김조립', shift: 'A', skillOp: 'OP10' },
+  { id: 'W02', name: '이체결', shift: 'A', skillOp: 'OP20' },
+  { id: 'W03', name: '박시험', shift: 'A', skillOp: 'OP30' },
+  { id: 'W04', name: '최대기', shift: 'B', skillOp: null },
+]);
+
+/**
+ * Design Ref: §3.4 — 창고(WH) 자재 Lot 시드. ERP 구매입고가 이미 끝난 상태로 본다.
+ * 첫 Lot을 150으로 잡아 첫 WO(100대)에서 BRG(200 필요)가 Lot 2개에 걸치게 함 → M:N이 처음부터 보임
+ */
+const SEED_LOT_YYMM = '2611';
+const SEED_STOCK = Object.freeze([
+  { item: 'RM-HSG', lots: [150, 1000] },
+  { item: 'RM-STR', lots: [150, 1000] },
+  { item: 'RM-ROT', lots: [150, 1000] },
+  { item: 'RM-BRG', lots: [150, 2000] },
+  { item: 'RM-CVR', lots: [150, 1000] },
+]);
+/** 자재 Lot 번호: RM-HSG의 1번째 Lot → ML-HSG-2611-01 */
+const matLotNo = (itemCd, lotIdx) => `ML-${itemCd.replace('RM-', '')}-${SEED_LOT_YYMM}-${String(lotIdx + 1).padStart(2, '0')}`;
+
+const AREA = Object.freeze({
+  PROD: { label: '생산', cls: 'prod' },
+  INV: { label: '자재/물류', cls: 'inv' },
+  QUAL: { label: '품질', cls: 'qual' },
+  MAINT: { label: '설비/보전', cls: 'maint' },
+  EXT: { label: '바깥 세계', cls: 'ext' },
+});
+
+/** ISA-95(ISO/IEC 62264-3) 운영관리 일반 활동 모델 8개 */
+const ACTIVITY = Object.freeze([
+  { no: 1, en: 'Definition Management', ko: '기준정보 관리' },
+  { no: 2, en: 'Resource Management', ko: '자원 관리' },
+  { no: 3, en: 'Detailed Scheduling', ko: '상세 일정' },
+  { no: 4, en: 'Dispatching', ko: '작업 배정' },
+  { no: 5, en: 'Execution Management', ko: '실행 관리' },
+  { no: 6, en: 'Data Collection', ko: '데이터 수집' },
+  { no: 7, en: 'Tracking', ko: '추적' },
+  { no: 8, en: 'Performance Analysis', ko: '성과 분석' },
+]);
+
+/** 진행 바 8칸. card = 해당 단계 카드(data-step). Design Ref: §5.1 */
+const STEPS = Object.freeze([
+  { card: 'S1', title: '기준정보', sub: 'ITEM·BOM·ROUTING', acts: [1] },
+  { card: 'S2', title: '① 작업지시', sub: '오더 수신 → 확정', acts: [3, 4] },
+  { card: 'S3', title: '② 작업 준비', sub: '불출·점검·배치', acts: [2, 4] },
+  { card: 'S4', title: '③ 착수', sub: '생산 Lot 생성', acts: [4, 5] },
+  { card: 'S5', title: '④ 공정 실적', sub: 'OP10 → 20 → 30', acts: [5, 6] },
+  { card: 'S6', title: '⑤ 최종검사', sub: '합격 / 불합격', acts: [6, 7] },
+  { card: 'S7', title: '⑥ 생산입고', sub: '완제품 창고(FG)', acts: [7] },
+  { card: null, title: '⑦ KPI', sub: '저장 없이 조회', acts: [8] },
+]);
+const STEP_IDX = Object.freeze({ MASTER: 0, WO: 1, PREP: 2, START: 3, OPS: 4, INSPECT: 5, FG: 6, ALL_DONE: 8 });
+
+const WO_STATUS = Object.freeze({
+  RELEASED: 'RELEASED', RUNNING: 'RUNNING', OPS_DONE: 'OPS_DONE', INSPECTED: 'INSPECTED', COMPLETED: 'COMPLETED',
+});
+const WO_STATUS_LABEL = Object.freeze({
+  RELEASED: '확정(Released)', RUNNING: '작업중(Running)', OPS_DONE: '공정완료', INSPECTED: '검사완료', COMPLETED: '완료(Completed)',
+});
+const EQ_STATUS_LABEL = Object.freeze({ IDLE: '대기', CHECKED: '점검완료', RUNNING: '가동중' });
+const LOC_LABEL = Object.freeze({ WH: '창고', LINE: '라인', FG: '완제품창고' });
+const LOC_TAG = Object.freeze({ WH: 'inv', LINE: 'prod', FG: 'qual' });
+
+/* ----- 가짜 IS · IF 엔진 상수 (Design Ref: §4) ----- */
+const IS_LATENCY_MS = 300;          // 네트워크 감각을 주는 가짜 지연
+const HTTP = Object.freeze({ OK: 200, NOT_FOUND: 404, ERROR: 500 });
+const IS_PATH = Object.freeze({
+  PROD_ORDERS: '/is/sap/prod-orders',
+  GOODS_MOVEMENT: '/is/sap/goods-movement',
+  CONFIRMATION: '/is/sap/confirmation',
+  GOODS_RECEIPT: '/is/sap/goods-receipt',
+});
+const IF_RESULT_LABEL = Object.freeze({ S: '성공', E: '실패', Z: '대상 없음' });
+const HISTORY_VIEW_LIMIT = 20;
+const SAFE_IDENT = /^[A-Z_][A-Z0-9_]*$/;   // 메타 테이블에서 온 테이블·칼럼 이름은 이 모양만 허용
+
+/* ----- 스케줄러 · DB 툴 상수 (Design Ref: §4.4 · §5.6) ----- */
+const SCHED_INTERVAL_MS = 10000;
+const SCHED_UI_TICK_MS = 1000;      // '다음 실행까지 n초' 갱신 주기
+const SQL_RESULT_MAX_ROWS = 200;
+/** DB 툴은 자동 커밋. 트랜잭션 제어문은 앱의 tx()와 충돌하므로 막는다 */
+const TX_CONTROL = /(^|;)\s*(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
+
+/** DB 툴 예제 — 버튼을 누르면 입력창에 채워질 뿐, 실행은 사용자가 한다 */
+const SQL_EXAMPLES = Object.freeze([
+  { key: 'chain', label: '① WO→FG 사슬 (SC-2)', sql: `
+-- 최근 완료 작업지시 1건을 자재 Lot부터 완제품까지 (JOIN 한 문장)
+SELECT w.WO_NO, w.ORDER_NO AS SAP_ORDER, li.ITEM_CD, li.MAT_LOT_NO, li.QTY AS INPUT_QTY,
+       p.LOT_NO AS PROD_LOT, o.GOOD_QTY AS OP30_GOOD, i.PASS_QTY, f.RCPT_NO, f.QTY AS FG_QTY
+FROM WORK_ORDER w
+JOIN PROD_LOT p        ON p.WO_NO = w.WO_NO
+JOIN LOT_INPUT li      ON li.PROD_LOT_NO = p.LOT_NO
+JOIN OPER_RESULT o     ON o.LOT_NO = p.LOT_NO AND o.OP_SEQ = 30
+LEFT JOIN INSPECTION i ON i.LOT_NO = p.LOT_NO
+LEFT JOIN FG_RECEIPT f ON f.WO_NO = w.WO_NO
+WHERE w.WO_NO = (SELECT MAX(WO_NO) FROM WORK_ORDER WHERE STATUS = 'COMPLETED')
+ORDER BY li.ITEM_CD, li.MAT_LOT_NO;` },
+  { key: 'reverse', label: '② 역추적(리콜 범위)', sql: `
+-- 자재 Lot 하나가 어느 생산 Lot → 어느 완제품 입고로 갔나
+SELECT li.MAT_LOT_NO, li.QTY AS USED_QTY, p.LOT_NO AS PROD_LOT, w.WO_NO, w.ORDER_NO AS SAP_ORDER, f.RCPT_NO, f.QTY AS FG_QTY
+FROM LOT_INPUT li
+JOIN PROD_LOT p        ON p.LOT_NO = li.PROD_LOT_NO
+JOIN WORK_ORDER w      ON w.WO_NO = p.WO_NO
+LEFT JOIN FG_RECEIPT f ON f.LOT_NO = p.LOT_NO
+WHERE li.MAT_LOT_NO = 'ML-BRG-2611-01';` },
+  { key: 'pending', label: '③ IF 송신 대기', sql: `
+-- 아직 SAP에 안 간 행 (N 미송신 / E 에러 / P 송신중)
+SELECT 'MAT_ISSUE' AS TBL, ISSUE_NO || '-' || ISSUE_SEQ AS KEY_VAL, IF_FLAG, IF_RETRY_CNT, IF_BATCH_ID FROM MAT_ISSUE WHERE IF_FLAG <> 'Y'
+UNION ALL
+SELECT 'OPER_RESULT', LOT_NO || '-' || OP_SEQ, IF_FLAG, IF_RETRY_CNT, IF_BATCH_ID FROM OPER_RESULT WHERE IF_FLAG <> 'Y'
+UNION ALL
+SELECT 'FG_RECEIPT', RCPT_NO, IF_FLAG, IF_RETRY_CNT, IF_BATCH_ID FROM FG_RECEIPT WHERE IF_FLAG <> 'Y';` },
+  { key: 'history', label: '④ 송수신 이력', sql: `
+-- 송신 + 수신 이력 최근 20건
+SELECT 'SEND' AS KIND, IF_ID, BATCH_ID, TRIGGER_BY, ROW_CNT, HTTP_STATUS, RESULT, SENT_AT AS AT FROM SEND_HISTORY
+UNION ALL
+SELECT 'RECV', IF_ID, NULL, TRIGGER_BY, ROW_CNT, HTTP_STATUS, RESULT, RCV_AT FROM RECEIVE_HISTORY
+ORDER BY AT DESC LIMIT 20;` },
+  { key: 'stock', label: '⑤ 위치별 재고', sql: `
+SELECT s.LOC_CD, s.ITEM_CD, i.ITEM_NM, COUNT(*) AS LOT_CNT, SUM(s.QTY) AS QTY
+FROM STOCK s JOIN ITEM i ON i.ITEM_CD = s.ITEM_CD
+WHERE s.QTY > 0
+GROUP BY s.LOC_CD, s.ITEM_CD, i.ITEM_NM
+ORDER BY s.LOC_CD, s.ITEM_CD;` },
+  { key: 'tables', label: '⑥ 테이블 목록(sqlite_master)', sql: `
+-- Oracle: USER_TABLES / MSSQL: INFORMATION_SCHEMA.TABLES
+SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name;` },
+  { key: 'pfix', label: '⑦ P 고착 복구', sql: `
+-- 송신중(P)으로 멈춘 행을 E로 돌려 다음 실행에서 재전송되게 한다 (실무 장애 대응 쿼리)
+UPDATE MAT_ISSUE   SET IF_FLAG = 'E' WHERE IF_FLAG = 'P';
+UPDATE OPER_RESULT SET IF_FLAG = 'E' WHERE IF_FLAG = 'P';
+UPDATE FG_RECEIPT  SET IF_FLAG = 'E' WHERE IF_FLAG = 'P';` },
+].map((e) => ({ ...e, sql: e.sql.trim() })));
+
+/**
+ * IF 메타 시드 — 준의 실무 구조 (IF_MASTER / IF_MASTER_DETAIL / IF_TRANSMIT).
+ * 송신 SQL 4종은 모두 한 문장. 엔진이 :BATCH_ID, :FETCH_SIZE를 바인딩한다.
+ * Design Ref: §4.2 (2026-12-03 준 확정: IF_TRANSMIT 4칼럼)
+ */
+const IF_SEED = Object.freeze({
+  master: [
+    { id: 'IF-PP-001', nm: '생산오더 수신', dir: 'RCV', method: 'GET', url: IS_PATH.PROD_ORDERS, size: 10 },
+    { id: 'IF-MM-001', nm: '불출 송신', dir: 'SND', method: 'POST', url: IS_PATH.GOODS_MOVEMENT, size: 100 },
+    { id: 'IF-PP-002', nm: '공정 실적 송신', dir: 'SND', method: 'POST', url: IS_PATH.CONFIRMATION, size: 100 },
+    { id: 'IF-PP-003', nm: '생산입고 송신', dir: 'SND', method: 'POST', url: IS_PATH.GOODS_RECEIPT, size: 100 },
+  ],
+  detail: [   // GET 수신 매핑: IS JSON 필드 → MES 칼럼
+    ['AUFNR', 'ORDER_NO'], ['MATNR', 'ITEM_CD'], ['GAMNG', 'ORDER_QTY'], ['GSTRP', 'START_DT'], ['GLTRP', 'END_DT'],
+  ].map(([json, col], i) => ({ id: 'IF-PP-001', seq: i + 1, json, col })),
+  transmit: [
+    { id: 'IF-PP-001', table: 'IF_PROD_ORDER' },   // 수신: 넣을 테이블만 (SQL 없음)
+    {
+      id: 'IF-MM-001', table: 'MAT_ISSUE',
+      pre: `UPDATE MAT_ISSUE SET IF_RETRY_CNT = IF_RETRY_CNT + CASE WHEN IF_FLAG = 'E' THEN 1 ELSE 0 END,
+              IF_FLAG = 'P', IF_BATCH_ID = :BATCH_ID
+            WHERE rowid IN (SELECT rowid FROM MAT_ISSUE WHERE IF_FLAG IN ('N', 'E')
+                            ORDER BY ISSUE_NO, ISSUE_SEQ LIMIT :FETCH_SIZE)`,   // Oracle: ROWNUM <= :FETCH_SIZE
+      select: `SELECT w.ORDER_NO AS AUFNR, m.ITEM_CD AS MATNR, m.MAT_LOT_NO AS CHARG, m.QTY AS MENGE, '261' AS BWART,
+                      m.ISSUE_NO || '-' || m.ISSUE_SEQ AS MES_KEY
+               FROM MAT_ISSUE m JOIN WORK_ORDER w ON w.WO_NO = m.WO_NO
+               WHERE m.IF_BATCH_ID = :BATCH_ID ORDER BY m.ISSUE_NO, m.ISSUE_SEQ`,
+      ok: `UPDATE MAT_ISSUE SET IF_FLAG = 'Y' WHERE IF_BATCH_ID = :BATCH_ID AND IF_FLAG = 'P'`,
+      fail: `UPDATE MAT_ISSUE SET IF_FLAG = 'E' WHERE IF_BATCH_ID = :BATCH_ID AND IF_FLAG = 'P'`,
+    },
+    {
+      id: 'IF-PP-002', table: 'OPER_RESULT',
+      pre: `UPDATE OPER_RESULT SET IF_RETRY_CNT = IF_RETRY_CNT + CASE WHEN IF_FLAG = 'E' THEN 1 ELSE 0 END,
+              IF_FLAG = 'P', IF_BATCH_ID = :BATCH_ID
+            WHERE rowid IN (SELECT rowid FROM OPER_RESULT WHERE IF_FLAG IN ('N', 'E')
+                            ORDER BY LOT_NO, OP_SEQ LIMIT :FETCH_SIZE)`,
+      select: `SELECT w.ORDER_NO AS AUFNR, printf('%04d', o.OP_SEQ) AS VORNR, o.EQUIP_CD AS ARBPL,
+                      o.GOOD_QTY AS LMNGA, o.DEFECT_QTY AS XMNGA, o.LOT_NO AS CHARG
+               FROM OPER_RESULT o JOIN PROD_LOT p ON p.LOT_NO = o.LOT_NO JOIN WORK_ORDER w ON w.WO_NO = p.WO_NO
+               WHERE o.IF_BATCH_ID = :BATCH_ID ORDER BY o.LOT_NO, o.OP_SEQ`,   // Oracle: LPAD(o.OP_SEQ, 4, '0')
+      ok: `UPDATE OPER_RESULT SET IF_FLAG = 'Y' WHERE IF_BATCH_ID = :BATCH_ID AND IF_FLAG = 'P'`,
+      fail: `UPDATE OPER_RESULT SET IF_FLAG = 'E' WHERE IF_BATCH_ID = :BATCH_ID AND IF_FLAG = 'P'`,
+    },
+    {
+      id: 'IF-PP-003', table: 'FG_RECEIPT',
+      pre: `UPDATE FG_RECEIPT SET IF_RETRY_CNT = IF_RETRY_CNT + CASE WHEN IF_FLAG = 'E' THEN 1 ELSE 0 END,
+              IF_FLAG = 'P', IF_BATCH_ID = :BATCH_ID
+            WHERE rowid IN (SELECT rowid FROM FG_RECEIPT WHERE IF_FLAG IN ('N', 'E')
+                            ORDER BY RCPT_NO LIMIT :FETCH_SIZE)`,
+      select: `SELECT w.ORDER_NO AS AUFNR, f.ITEM_CD AS MATNR, f.LOT_NO AS CHARG, f.QTY AS MENGE, '101' AS BWART
+               FROM FG_RECEIPT f JOIN WORK_ORDER w ON w.WO_NO = f.WO_NO
+               WHERE f.IF_BATCH_ID = :BATCH_ID ORDER BY f.RCPT_NO`,
+      ok: `UPDATE FG_RECEIPT SET IF_FLAG = 'Y' WHERE IF_BATCH_ID = :BATCH_ID AND IF_FLAG = 'P'`,
+      fail: `UPDATE FG_RECEIPT SET IF_FLAG = 'E' WHERE IF_BATCH_ID = :BATCH_ID AND IF_FLAG = 'P'`,
+    },
+  ],
+});
+
+/* =====================================================================
+ * [2] 유틸
+ * ===================================================================== */
+const $ = (sel) => document.querySelector(sel);
+const pad3 = (n) => String(n).padStart(3, '0');
+const nowIso = () => new Date().toISOString();
+
+function yymmdd(date = new Date()) {
+  const yy = String(date.getFullYear()).slice(2);
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return yy + mm + dd;
+}
+/** 오늘 + days 를 'YYYY-MM-DD'로 (SAP 날짜 필드용) */
+function isoDate(days = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+function timeOf(iso) {
+  const d = new Date(iso);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((v) => String(v).padStart(2, '0')).join(':');
+}
+/** 비율 → '96.00%'. 화면 출력용이라 esc된 문자열을 돌려준다 (DB 값에서 나온 숫자도 esc 원칙, Design Ref: §7) */
+function pct(x) {
+  if (x === null || x === undefined) return '—';
+  return esc((x * 100).toFixed(PCT_DIGITS) + '%');
+}
+/** 빈 문자열은 0이 아니라 '입력 없음'(NaN)으로 처리 */
+function toNum(v) {
+  if (String(v ?? '').trim() === '') return NaN;
+  return Number(v);
+}
+function toInt(v) {
+  const n = toNum(v);
+  return Number.isInteger(n) ? n : NaN;
+}
+const fail = (msg) => ({ error: msg });
+/** Design Ref: §7 — DB·사용자 입력에서 온 문자열은 innerHTML에 넣기 전 반드시 이스케이프 */
+const HTML_ESC = Object.freeze({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' });
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (ch) => HTML_ESC[ch]);
+const areaTag = (key) => `<span class="tag ${AREA[key].cls}">${AREA[key].label}</span>`;
+/** 메타 테이블에서 온 테이블·칼럼 이름 검사. 이름은 바인딩할 수 없어 SQL 문자열에 들어가므로 (MyBatis ${}와 같은 지점) */
+function assertIdent(name) {
+  if (!SAFE_IDENT.test(String(name))) throw new Error(`허용되지 않는 이름: ${name}`);
+  return name;
+}
+
+/* =====================================================================
+ * [3] DB 레이어 — sql.js(SQLite). Design Ref: §9.1 [3]
+ *  업무 상태의 유일한 저장소. DOM 참조 금지 (#ddl 텍스트 읽기만 예외).
+ * ===================================================================== */
+const B64_CHUNK = 0x8000;   // String.fromCharCode 인자 개수 한도를 피하려고 32KB씩 끊음
+
+let SQL = null;            // sql.js 모듈 (initSqlJs 결과)
+let db = null;             // 현재 열린 Database
+let sqlTrace = null;       // tx 안에서 실행된 SQL을 모으는 배열 (해설 패널 D-1용)
+let lastTxSql = [];        // 마지막 tx가 실행한 SQL [{ sql, params }]
+let storageOk = true;
+let dbRestoreFailed = false;
+
+function bytesToB64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += B64_CHUNK) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + B64_CHUNK));
+  }
+  return btoa(bin);
+}
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** { WO_NO: 'x' } → { ':WO_NO': 'x' } — sql.js는 바인딩 키에 접두어(:)까지 요구한다 */
+function toBind(params) {
+  if (Array.isArray(params)) return params;
+  const out = {};
+  Object.entries(params).forEach(([k, v]) => { out[/^[:$@]/.test(k) ? k : ':' + k] = v; });
+  return out;
+}
+
+/** INSERT/UPDATE/DELETE 한 문장. 바뀐 행 수를 돌려준다 */
+function dbRun(sql, params = {}) {
+  if (sqlTrace) sqlTrace.push({ sql: sql.replace(/\s+/g, ' ').trim(), params });
+  db.run(sql, toBind(params));
+  return db.getRowsModified();
+}
+
+/** SELECT → [{ 칼럼명: 값 }] */
+function dbAll(sql, params = {}) {
+  const stmt = db.prepare(sql);
+  try {
+    stmt.bind(toBind(params));
+    const rows = [];
+    while (stmt.step()) rows.push(stmt.getAsObject());
+    return rows;
+  } finally {
+    stmt.free();
+  }
+}
+
+const dbOne = (sql, params = {}) => dbAll(sql, params)[0] || null;
+
+function rollbackQuietly() {
+  try { db.exec('ROLLBACK'); } catch (e) { /* 이미 롤백된 상태면 무시 */ }
+}
+
+/**
+ * 트랜잭션 1개. fn이 fail(msg)를 돌려주거나 예외를 던지면 ROLLBACK.
+ * Design Ref: §1.2 — 모든 단계 = 트랜잭션 1개 / Plan SC: 반쯤 쓰인 행이 남지 않음
+ */
+function tx(fn) {
+  const trace = [];
+  sqlTrace = trace;
+  try {
+    db.exec('BEGIN');   // 이미 열린 트랜잭션이 있으면 여기서 실패 → 아래 catch가 fail로 바꾼다
+    const result = fn();
+    if (result && result.error) {
+      rollbackQuietly();
+      return result;
+    }
+    db.exec('COMMIT');
+    lastTxSql = trace;
+    return result;
+  } catch (e) {
+    rollbackQuietly();
+    return fail(`DB 오류: ${e.message}`);
+  } finally {
+    sqlTrace = null;
+  }
+}
+
+/** 채번 테이블(DOC_SEQ)에서 다음 번호. WO-261203-001 형식. Design Ref: §3.5 */
+function nextDocNo(prefix) {
+  const ymd = yymmdd();
+  dbRun(`INSERT INTO DOC_SEQ (PREFIX, YYMMDD, LAST_NO) VALUES (:p, :d, 1)
+         ON CONFLICT (PREFIX, YYMMDD) DO UPDATE SET LAST_NO = LAST_NO + 1`, { p: prefix, d: ymd });   // Oracle: MERGE
+  const row = dbOne(`SELECT LAST_NO FROM DOC_SEQ WHERE PREFIX = :p AND YYMMDD = :d`, { p: prefix, d: ymd });
+  return `${prefix}-${ymd}-${pad3(row.LAST_NO)}`;
+}
+
+/** 재고 증감 (qty가 음수면 차감). 위치 × 품목 × Lot 한 칸 */
+function addStock(loc, item, lot, qty) {
+  dbRun(`INSERT INTO STOCK (LOC_CD, ITEM_CD, LOT_NO, QTY) VALUES (:loc, :item, :lot, :qty)
+         ON CONFLICT (LOC_CD, ITEM_CD, LOT_NO) DO UPDATE SET QTY = QTY + :qty`,   // Oracle: MERGE INTO STOCK USING DUAL …
+    { loc, item, lot, qty });
+}
+
+function logEvent(area, msg) {
+  dbRun(`INSERT INTO EVENT_LOG (TS, AREA, MSG) VALUES (:ts, :area, :msg)`, { ts: nowIso(), area, msg });
+}
+
+function seedMaster() {
+  const p = SEED.product;
+  dbRun(`INSERT INTO ITEM (ITEM_CD, ITEM_NM, ITEM_TYPE) VALUES (:cd, :nm, 'FG')`, { cd: p.code, nm: p.name });
+  SEED.bom.forEach((b) => {
+    dbRun(`INSERT INTO ITEM (ITEM_CD, ITEM_NM, ITEM_TYPE) VALUES (:cd, :nm, 'RM')`, { cd: b.code, nm: b.name });
+    dbRun(`INSERT INTO BOM (PARENT_ITEM_CD, CHILD_ITEM_CD, QTY_PER) VALUES (:p, :c, :q)`, { p: p.code, c: b.code, q: b.qtyPer });
+  });
+  SEED.equipment.forEach((e) => {
+    dbRun(`INSERT INTO EQUIPMENT (EQUIP_CD, EQUIP_NM) VALUES (:cd, :nm)`, { cd: e.code, nm: e.name });
+  });
+  SEED.routing.forEach((r) => {
+    dbRun(`INSERT INTO ROUTING (ITEM_CD, OP_SEQ, OP_CD, OP_NM, EQUIP_CD, INSP_NM) VALUES (:item, :seq, :op, :nm, :eq, :insp)`,
+      { item: p.code, seq: Number(r.op.replace('OP', '')), op: r.op, nm: r.name, eq: r.eqCode, insp: r.inspection });
+  });
+  SEED_WORKERS.forEach((w) => {
+    dbRun(`INSERT INTO WORKER (WORKER_ID, WORKER_NM, SHIFT_CD, SKILL_OP) VALUES (:id, :nm, :sh, :op)`,
+      { id: w.id, nm: w.name, sh: w.shift, op: w.skillOp });
+  });
+}
+
+function seedStock() {
+  SEED_STOCK.forEach((s) => {
+    s.lots.forEach((qty, i) => {
+      dbRun(`INSERT INTO STOCK (LOC_CD, ITEM_CD, LOT_NO, QTY) VALUES ('WH', :item, :lot, :qty)`,
+        { item: s.item, lot: matLotNo(s.item, i), qty });
+    });
+  });
+}
+
+function seedIfMeta() {
+  IF_SEED.master.forEach((m) => {
+    dbRun(`INSERT INTO IF_MASTER (IF_ID, IF_NM, DIRECTION, HTTP_METHOD, IS_URL, FETCH_SIZE) VALUES (:id, :nm, :dir, :method, :url, :size)`,
+      { id: m.id, nm: m.nm, dir: m.dir, method: m.method, url: m.url, size: m.size });
+  });
+  IF_SEED.detail.forEach((d) => {
+    dbRun(`INSERT INTO IF_MASTER_DETAIL (IF_ID, SEQ, JSON_FIELD, MES_COLUMN) VALUES (:id, :seq, :json, :col)`,
+      { id: d.id, seq: d.seq, json: d.json, col: d.col });
+  });
+  IF_SEED.transmit.forEach((t) => {
+    dbRun(`INSERT INTO IF_TRANSMIT (IF_ID, TARGET_TABLE, PRE_SQL, SELECT_SQL, POST_OK_SQL, POST_FAIL_SQL)
+           VALUES (:id, :tbl, :pre, :sel, :ok, :fail)`,
+    { id: t.id, tbl: t.table, pre: t.pre ?? null, sel: t.select ?? null, ok: t.ok ?? null, fail: t.fail ?? null });
+  });
+}
+
+/** M2 시절에 만든 DB에는 IF 메타가 없다 → 비어 있으면 채운다 (간이 마이그레이션) */
+function ensureIfSeed() {
+  if (dbOne(`SELECT COUNT(*) AS N FROM IF_MASTER`).N > 0) return;
+  const r = tx(() => { seedIfMeta(); return {}; });
+  if (r.error) throw new Error(`IF 메타 시드 실패 — ${r.error}`);
+  saveDb();
+}
+
+/** 빈 DB → DDL 실행 → 시드. 시드가 실패하면 예외 (부팅 중단) */
+function createFreshDb() {
+  db = new SQL.Database();
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec(document.getElementById('ddl').textContent);
+  const r = tx(() => { seedMaster(); seedStock(); seedIfMeta(); return {}; });
+  if (r.error) throw new Error(`시드 실패 — ${r.error}`);
+}
+
+/** DDL 블록이 만드는 테이블·뷰 이름 목록 (스키마 검증의 기준) */
+function ddlObjectNames() {
+  const text = document.getElementById('ddl').textContent;
+  return [...text.matchAll(/CREATE\s+(?:TABLE|VIEW)\s+(\w+)/gi)].map((m) => m[1].toUpperCase());
+}
+
+/** 이 DB에 DDL의 테이블·뷰가 전부 있는가. 하나라도 없으면 앱이 그 DB로는 동작할 수 없다 */
+function hasFullSchema(d) {
+  const rows = d.exec(`SELECT UPPER(name) FROM sqlite_master WHERE type IN ('table', 'view')`);
+  const have = new Set(rows.length ? rows[0].values.map((v) => v[0]) : []);
+  return ddlObjectNames().every((n) => have.has(n));
+}
+
+/**
+ * localStorage 스냅샷 → Database. 없거나, 깨졌거나, 테이블이 하나라도 빠졌으면 null.
+ * DB 툴로 테이블을 지운 DB가 저장돼도 다음 부팅에서 앱이 영구히 멈추지 않게 (Check 5차 G2)
+ */
+function openSavedDb() {
+  let b64 = null;
+  try {
+    b64 = localStorage.getItem(DB_KEY);
+  } catch (e) {
+    storageOk = false;
+    return null;
+  }
+  if (!b64) return null;
+  let restored = null;
+  try {
+    restored = new SQL.Database(b64ToBytes(b64));
+    if (!hasFullSchema(restored)) throw new Error('스키마 불완전');
+    return restored;
+  } catch (e) {
+    if (restored) restored.close();
+    dbRestoreFailed = true;
+    return null;
+  }
+}
+
+/**
+ * DB 툴 실행 뒤 트랜잭션이 열린 채 남았는지 BEGIN을 시험해 판별하고, 남았으면 롤백한다.
+ * sql.js는 autocommit 여부를 알려주지 않는다. 제어문 정규식은 안내용이고, 이 탐침이 최종 방어선이다 (Check 5차 G1)
+ */
+function closeStrayTx() {
+  try {
+    db.exec('BEGIN');
+    db.exec('ROLLBACK');
+    return false;
+  } catch (e) {
+    rollbackQuietly();
+    return true;
+  }
+}
+
+/** DB 전체를 base64로 localStorage에 저장. 실패하면 메모리 모드(저장 배지 경고) */
+function saveDb() {
+  try {
+    localStorage.setItem(DB_KEY, bytesToB64(db.export()));
+    storageOk = true;
+  } catch (e) {
+    storageOk = false;
+  }
+  // sql.js 문서: export()는 DB를 닫았다 다시 열어 PRAGMA를 기본값으로 되돌릴 수 있다.
+  // 1.17.0에서는 유지됨을 확인(2026-12-03)했지만, 버전이 바뀌어도 외래키 검사가 꺼지지 않게 다시 켠다
+  db.exec('PRAGMA foreign_keys = ON;');
+}
+
+/**
+ * DB 툴: 여러 문장을 자동 커밋으로 실행. 바뀐 행 수는 total_changes() 차이로 잰다.
+ * 오류가 나면 그 앞 문장은 이미 반영돼 있다 (DBeaver 자동 커밋과 같음).
+ */
+function execSqlTool(sqlText) {
+  const changes = () => dbOne(`SELECT total_changes() AS N`).N;
+  const before = changes();
+  const t0 = performance.now();
+  let out;
+  try {
+    out = { results: db.exec(sqlText) };
+  } catch (e) {
+    out = { error: e.message, results: [] };
+  }
+  const strayTx = closeStrayTx();   // 열린 트랜잭션이 남았으면 롤백 — 그 안의 변경은 반영되지 않는다
+  return { ...out, strayTx, changed: changes() - before, ms: Math.round(performance.now() - t0) };
+}
+
+/** 다운로드용 DB 바이트. export 뒤 PRAGMA를 다시 켜는 것까지 DB 레이어가 책임진다 (Check 4차 G1) */
+function exportDbBytes() {
+  const bytes = db.export();
+  db.exec('PRAGMA foreign_keys = ON;');   // saveDb와 같은 이유
+  return bytes;
+}
+
+function resetDb() {
+  if (db) db.close();
+  createFreshDb();
+  saveDb();
+}
+
+/** sql.js 로드 실패만 예외로 올린다. 저장된 DB에 어떤 문제가 있든 새 DB로 시작한다 (dbRestoreFailed 경고) */
+async function initDb() {
+  if (typeof initSqlJs !== 'function') throw new Error('sql.js 스크립트를 불러오지 못했습니다');
+  SQL = await initSqlJs({ locateFile: (file) => SQLJS_BASE + file });
+  db = openSavedDb();
+  if (db) {
+    db.exec('PRAGMA foreign_keys = ON;');   // PRAGMA는 파일에 저장되지 않으므로 열 때마다 켠다
+    try {
+      ensureIfSeed();
+      return;
+    } catch (e) {
+      dbRestoreFailed = true;
+      db.close();
+    }
+  }
+  createFreshDb();
+  saveDb();
+}
+
+/* =====================================================================
+ * [4] 조회 함수 (Mapper) — 화면 한 조각 = SELECT 한 개. Design Ref: §5.5
+ *
+ *  SQLite 전용 문법 → Oracle / SQL Server 대응 (Design Ref: §10, 이 파일 전체 공통)
+ *   LIMIT n                → FETCH FIRST n ROWS ONLY (Oracle 12c+) / TOP n
+ *   IFNULL(a, b)           → NVL(a, b) / ISNULL(a, b)
+ *   a || b                 → a || b (Oracle 같음) / a + b
+ *   GROUP_CONCAT(x, ' ')   → LISTAGG(x, ' ') WITHIN GROUP (ORDER BY …) / STRING_AGG(x, ' ')
+ *   rowid (정렬·점유용)    → ROWID (Oracle) / 대응 없음 → PK 사용
+ *   printf('%04d', n)      → LPAD(n, 4, '0') / FORMAT(n, '0000')
+ *   ON CONFLICT … DO …     → MERGE INTO … USING DUAL
+ *   last_insert_rowid()    → RETURNING … INTO (Oracle) / SCOPE_IDENTITY()
+ *   total_changes()        → SQL%ROWCOUNT 누적 / @@ROWCOUNT 누적
+ *   SELECT … (FROM 없음)   → … FROM DUAL (Oracle) / 같음(SQL Server)
+ * ===================================================================== */
+
+/** 기준정보 (부팅 시 1회. 기준정보는 시드 후 바뀌지 않는다) */
+function qMaster() {
+  return {
+    items: dbAll(`SELECT ITEM_CD, ITEM_NM, ITEM_TYPE, UNIT FROM ITEM ORDER BY ITEM_TYPE, rowid`),   // FG 먼저   // rowid: 시드 순서 (SQLite 전용)
+    bom: dbAll(`SELECT b.CHILD_ITEM_CD, i.ITEM_NM, b.QTY_PER FROM BOM b JOIN ITEM i ON i.ITEM_CD = b.CHILD_ITEM_CD
+                WHERE b.PARENT_ITEM_CD = :fg ORDER BY b.rowid`, { fg: FG_ITEM }),
+    routing: dbAll(`SELECT r.OP_SEQ, r.OP_CD, r.OP_NM, r.EQUIP_CD, e.EQUIP_NM, r.INSP_NM FROM ROUTING r
+                    JOIN EQUIPMENT e ON e.EQUIP_CD = r.EQUIP_CD WHERE r.ITEM_CD = :fg ORDER BY r.OP_SEQ`, { fg: FG_ITEM }),
+    equipment: dbAll(`SELECT EQUIP_CD, EQUIP_NM FROM EQUIPMENT ORDER BY EQUIP_CD`),
+    workers: dbAll(`SELECT WORKER_ID, WORKER_NM, SHIFT_CD, SKILL_OP FROM WORKER ORDER BY WORKER_ID`),
+  };
+}
+
+/**
+ * 단계 판정 — Design Ref: §5.3. WO 상태 칼럼 + 준비 3종 행 존재 여부.
+ * 현재 WO = COMPLETED가 아닌 WO 1건 (없으면 null)
+ */
+function qFlow() {
+  const head = dbOne(`SELECT
+      (SELECT COUNT(*) FROM IF_PROD_ORDER WHERE CONFIRM_YN = 'N') AS PENDING,
+      (SELECT COUNT(*) FROM WORK_ORDER WHERE STATUS = 'COMPLETED') AS COMPLETED`);   // Oracle: … FROM DUAL
+  const wo = dbOne(`SELECT WO_NO, ORDER_NO, ITEM_CD, PLAN_QTY, STATUS FROM WORK_ORDER
+                    WHERE STATUS <> 'COMPLETED' ORDER BY RELEASED_AT DESC LIMIT 1`);   // Oracle: FETCH FIRST 1 ROWS ONLY
+  const base = { wo, pending: head.PENDING, completed: head.COMPLETED,
+    issued: 0, checked: 0, assigned: 0, lotNo: null, opsDone: 0 };
+  if (!wo) return base;
+  const c = dbOne(`SELECT
+      (SELECT COUNT(*) FROM MAT_ISSUE WHERE WO_NO = :wo) AS ISSUED,
+      (SELECT COUNT(*) FROM EQUIP_CHECK WHERE WO_NO = :wo) AS CHECKED,
+      (SELECT COUNT(*) FROM WORKER_ASSIGN WHERE WO_NO = :wo) AS ASSIGNED,
+      (SELECT LOT_NO FROM PROD_LOT WHERE WO_NO = :wo) AS LOT_NO,
+      (SELECT COUNT(*) FROM OPER_RESULT o JOIN PROD_LOT p ON p.LOT_NO = o.LOT_NO WHERE p.WO_NO = :wo) AS OPS_DONE`,
+  { wo: wo.WO_NO });
+  return { ...base, issued: c.ISSUED, checked: c.CHECKED, assigned: c.ASSIGNED, lotNo: c.LOT_NO, opsDone: c.OPS_DONE };
+}
+
+const isPrepDone = (f) => f.issued > 0 && f.checked > 0 && f.assigned > 0;
+
+/** 진행 바에서 '지금' 칸 번호 (0~7, 모두 끝났으면 8) */
+function flowStepIndex(f) {
+  if (!f.wo) return f.completed > 0 ? STEP_IDX.ALL_DONE : STEP_IDX.WO;
+  const byStatus = {
+    RELEASED: isPrepDone(f) ? STEP_IDX.START : STEP_IDX.PREP,
+    RUNNING: STEP_IDX.OPS,
+    OPS_DONE: STEP_IDX.INSPECT,
+    INSPECTED: STEP_IDX.FG,
+  };
+  return byStatus[f.wo.STATUS];
+}
+
+const qSapOrders = () => dbAll(`SELECT AUFNR, MATNR, GAMNG, GSTRP, GLTRP, DELIVERED_YN FROM MOCK_SAP_ORDER
+                                ORDER BY AUFNR DESC LIMIT :n`, { n: SAP_VIEW_LIMIT });
+
+const qPendingOrders = () => dbAll(`SELECT ORDER_NO, ITEM_CD, ORDER_QTY, START_DT FROM IF_PROD_ORDER
+                                    WHERE CONFIRM_YN = 'N' ORDER BY ORDER_NO`);
+
+/** 소요량 = BOM × 계획수량 */
+const qRequirement = (woNo) => dbAll(`
+  SELECT b.CHILD_ITEM_CD AS ITEM_CD, i.ITEM_NM, b.QTY_PER * w.PLAN_QTY AS REQ_QTY
+  FROM WORK_ORDER w
+  JOIN BOM b  ON b.PARENT_ITEM_CD = w.ITEM_CD
+  JOIN ITEM i ON i.ITEM_CD = b.CHILD_ITEM_CD
+  WHERE w.WO_NO = :wo ORDER BY b.rowid`, { wo: woNo });
+
+const qIssueLines = (woNo) => dbAll(`SELECT ISSUE_NO, ISSUE_SEQ, ITEM_CD, MAT_LOT_NO, QTY FROM MAT_ISSUE
+                                     WHERE WO_NO = :wo ORDER BY ISSUE_SEQ`, { wo: woNo });
+
+const qAssigned = (woNo) => dbAll(`SELECT a.OP_CD, a.WORKER_ID, w.WORKER_NM FROM WORKER_ASSIGN a
+                                   JOIN WORKER w ON w.WORKER_ID = a.WORKER_ID WHERE a.WO_NO = :wo`, { wo: woNo });
+
+const qOpResults = (lotNo) => dbAll(`SELECT o.OP_SEQ, o.OP_CD, o.WORKER_ID, w.WORKER_NM, o.IN_QTY, o.GOOD_QTY, o.DEFECT_QTY
+                                     FROM OPER_RESULT o JOIN WORKER w ON w.WORKER_ID = o.WORKER_ID
+                                     WHERE o.LOT_NO = :lot ORDER BY o.OP_SEQ`, { lot: lotNo });
+
+const qLotStartQty = (lotNo) => dbOne(`SELECT START_QTY FROM PROD_LOT WHERE LOT_NO = :lot`, { lot: lotNo }).START_QTY;
+
+/** 작업지시 카드: 진행 중인 WO 우선, 없으면 가장 최근 완료 WO */
+function qWoCard() {
+  return dbOne(`
+    SELECT w.WO_NO, w.ORDER_NO, w.ITEM_CD, w.PLAN_QTY, w.STATUS, p.LOT_NO,
+           (SELECT COUNT(*) FROM OPER_RESULT o WHERE o.LOT_NO = p.LOT_NO) AS OPS_DONE,
+           i.PASS_QTY, f.QTY AS FG_QTY,
+           (SELECT COUNT(*) FROM WORK_ORDER) AS TOTAL_WO,
+           (SELECT COUNT(*) FROM WORK_ORDER WHERE STATUS = 'COMPLETED') AS DONE_WO
+    FROM WORK_ORDER w
+    LEFT JOIN PROD_LOT p   ON p.WO_NO = w.WO_NO
+    LEFT JOIN INSPECTION i ON i.LOT_NO = p.LOT_NO
+    LEFT JOIN FG_RECEIPT f ON f.WO_NO = w.WO_NO
+    ORDER BY CASE WHEN w.STATUS = 'COMPLETED' THEN 1 ELSE 0 END, w.RELEASED_AT DESC
+    LIMIT 1`);
+}
+
+const qStock = () => dbAll(`
+  SELECT s.LOC_CD, s.ITEM_CD, i.ITEM_NM, s.LOT_NO, s.QTY
+  FROM STOCK s JOIN ITEM i ON i.ITEM_CD = s.ITEM_CD
+  WHERE s.QTY > 0
+  ORDER BY CASE s.LOC_CD WHEN 'WH' THEN 1 WHEN 'LINE' THEN 2 ELSE 3 END, i.ITEM_TYPE DESC, s.ITEM_CD, s.LOT_NO`);
+
+const qEquipment = () => dbAll(`SELECT e.EQUIP_CD, e.EQUIP_NM, e.STATUS, r.OP_CD FROM EQUIPMENT e
+                                LEFT JOIN ROUTING r ON r.EQUIP_CD = e.EQUIP_CD ORDER BY e.EQUIP_CD`);
+
+/** Lot 족보 — 자재 Lot부터 완제품까지 한 줄. Plan SC-2의 화면판 */
+const qGenealogy = () => dbAll(`
+  SELECT w.WO_NO, w.ORDER_NO, w.STATUS, p.LOT_NO,
+         (SELECT GROUP_CONCAT(li.MAT_LOT_NO, ' ') FROM LOT_INPUT li WHERE li.PROD_LOT_NO = p.LOT_NO) AS MAT_LOTS,  -- Oracle: LISTAGG
+         MAX(CASE WHEN o.OP_SEQ = 10 THEN o.GOOD_QTY || '/' || o.DEFECT_QTY END) AS OP10,
+         MAX(CASE WHEN o.OP_SEQ = 20 THEN o.GOOD_QTY || '/' || o.DEFECT_QTY END) AS OP20,
+         MAX(CASE WHEN o.OP_SEQ = 30 THEN o.GOOD_QTY || '/' || o.DEFECT_QTY END) AS OP30,
+         i.PASS_QTY, i.FAIL_QTY, f.QTY AS FG_QTY
+  FROM WORK_ORDER w
+  LEFT JOIN PROD_LOT p    ON p.WO_NO = w.WO_NO
+  LEFT JOIN OPER_RESULT o ON o.LOT_NO = p.LOT_NO
+  LEFT JOIN INSPECTION i  ON i.LOT_NO = p.LOT_NO
+  LEFT JOIN FG_RECEIPT f  ON f.WO_NO = w.WO_NO
+  GROUP BY w.WO_NO, w.ORDER_NO, w.STATUS, w.RELEASED_AT, p.LOT_NO, i.PASS_QTY, i.FAIL_QTY, f.QTY
+  ORDER BY w.RELEASED_AT DESC LIMIT :n`, { n: GENEALOGY_VIEW_LIMIT });
+
+const qKpiRow = (woNo) => dbOne(`SELECT * FROM V_WO_KPI_BASE WHERE WO_NO = :wo`, { wo: woNo });
+const qKpiLast = () => dbOne(`SELECT * FROM V_WO_KPI_BASE ORDER BY COMPLETED_AT DESC LIMIT 1`);
+/** 누적: 비율의 평균이 아니라 합계로 다시 계산 */
+const qKpiTotals = () => dbOne(`
+  SELECT COUNT(*) AS CNT, SUM(PLAN_QTY) AS PLAN, SUM(FG_QTY) AS FG, SUM(PQ) AS PQ, SUM(GQ) AS GQ,
+         SUM(PBT) AS PBT, SUM(PBT - DOWNTIME) AS APT, SUM(PRI * PQ) AS STD_TIME
+  FROM V_WO_KPI_BASE`);
+
+const qLog = () => dbAll(`SELECT TS, AREA, MSG FROM EVENT_LOG ORDER BY LOG_ID DESC LIMIT :n`, { n: LOG_VIEW_LIMIT });
+
+/** 스케줄러가 돌릴 IF 목록 — 수신(RCV)을 먼저. Design Ref: §4.4 */
+const qSchedIfIds = () => dbAll(`SELECT IF_ID FROM IF_MASTER WHERE USE_YN = 'Y' ORDER BY DIRECTION, IF_ID`).map((r) => r.IF_ID);
+
+/** IF 모니터: IF 4행 + 대상 테이블의 IF_FLAG별 건수 + 마지막 이력. Design Ref: §5.6 */
+function qIfMonitor() {
+  const rows = dbAll(`SELECT m.IF_ID, m.IF_NM, m.DIRECTION, m.HTTP_METHOD, m.IS_URL, m.FETCH_SIZE, t.TARGET_TABLE
+                      FROM IF_MASTER m LEFT JOIN IF_TRANSMIT t ON t.IF_ID = m.IF_ID ORDER BY m.IF_ID`);
+  return rows.map((r) => {
+    const last = r.DIRECTION === 'SND'
+      ? dbOne(`SELECT RESULT, HTTP_STATUS, ROW_CNT, SENT_AT AS AT FROM SEND_HISTORY WHERE IF_ID = :id ORDER BY SEND_ID DESC LIMIT 1`, { id: r.IF_ID })
+      : dbOne(`SELECT RESULT, HTTP_STATUS, ROW_CNT, RCV_AT AS AT FROM RECEIVE_HISTORY WHERE IF_ID = :id ORDER BY RCV_ID DESC LIMIT 1`, { id: r.IF_ID });
+    const flags = r.DIRECTION === 'SND'
+      ? dbOne(`SELECT IFNULL(SUM(CASE WHEN IF_FLAG = 'N' THEN 1 ELSE 0 END), 0) AS N,
+                      IFNULL(SUM(CASE WHEN IF_FLAG = 'E' THEN 1 ELSE 0 END), 0) AS E,
+                      IFNULL(SUM(CASE WHEN IF_FLAG = 'P' THEN 1 ELSE 0 END), 0) AS P
+               FROM ${assertIdent(r.TARGET_TABLE)}`)
+      : null;
+    return { ...r, last, flags };
+  });
+}
+
+const HISTORY_SQL = Object.freeze({
+  send: `SELECT SEND_ID AS ID, IF_ID, BATCH_ID, TRIGGER_BY, ROW_CNT, HTTP_STATUS, RESULT, SENT_AT AS AT, REQ_BODY, RES_BODY
+         FROM SEND_HISTORY ORDER BY SEND_ID DESC LIMIT :n`,
+  recv: `SELECT RCV_ID AS ID, IF_ID, TRIGGER_BY, ROW_CNT, HTTP_STATUS, RESULT, RCV_AT AS AT, RAW_BODY
+         FROM RECEIVE_HISTORY ORDER BY RCV_ID DESC LIMIT :n`,
+  is: `SELECT LOG_ID AS ID, METHOD, URL, HTTP_STATUS, LOGGED_AT AS AT, REQ_BODY
+       FROM MOCK_IS_LOG ORDER BY LOG_ID DESC LIMIT :n`,
+});
+const qHistory = (kind) => dbAll(HISTORY_SQL[kind], { n: HISTORY_VIEW_LIMIT });
+
+/** 화면 전체가 읽을 뷰모델 하나. render는 이것만 본다. opts = 화면 조작 상태(이력 탭 등) */
+function buildViewModel(opts) {
+  const flow = qFlow();
+  const woNo = flow.wo ? flow.wo.WO_NO : null;
+  return {
+    flow,
+    sapOrders: qSapOrders(),
+    pendingOrders: qPendingOrders(),
+    req: woNo ? qRequirement(woNo) : [],
+    issueLines: woNo ? qIssueLines(woNo) : [],
+    assigned: woNo ? qAssigned(woNo) : [],
+    opResults: flow.lotNo ? qOpResults(flow.lotNo) : [],
+    lotStartQty: flow.lotNo ? qLotStartQty(flow.lotNo) : null,
+    woCard: qWoCard(),
+    stock: qStock(),
+    equipment: qEquipment(),
+    genealogy: qGenealogy(),
+    kpiLast: qKpiLast(),
+    kpiTotals: qKpiTotals(),
+    log: qLog(),
+    ifRows: qIfMonitor(),
+    history: qHistory(opts.histTab),
+  };
+}
+
+/* =====================================================================
+ * [5] 도메인 액션 — 각 run은 tx() 안에서만 불린다. DOM 참조 금지.
+ *  Design Ref: §5.4. can(flow, input) = 버튼 활성 조건 = 실행 전 재검사
+ * ===================================================================== */
+const woIs = (f, status) => Boolean(f.wo) && f.wo.STATUS === status;
+
+/** ②-a 불출: 품목 1개를 창고 자재 Lot에서 FIFO로 떼어 라인으로 옮긴다 */
+function issueOneItem(issueNo, seqStart, woNo, req) {
+  const lots = dbAll(`SELECT LOT_NO, QTY FROM STOCK WHERE LOC_CD = 'WH' AND ITEM_CD = :item AND QTY > 0
+                      ORDER BY LOT_NO`, { item: req.ITEM_CD });   // Lot 번호 = 입고 순서 → FIFO
+  const have = lots.reduce((sum, l) => sum + l.QTY, 0);
+  if (have < req.REQ_QTY) return fail(`${req.ITEM_CD} ${req.ITEM_NM} 창고 재고 부족 (필요 ${req.REQ_QTY}, 보유 ${have})`);
+  let remain = req.REQ_QTY;
+  let seq = seqStart;
+  const lines = [];
+  for (const lot of lots) {
+    if (remain === 0) break;
+    const take = Math.min(remain, lot.QTY);
+    seq += 1;
+    dbRun(`INSERT INTO MAT_ISSUE (ISSUE_NO, ISSUE_SEQ, WO_NO, ITEM_CD, MAT_LOT_NO, QTY, ISSUED_AT)
+           VALUES (:no, :seq, :wo, :item, :lot, :qty, :ts)`,
+    { no: issueNo, seq, wo: woNo, item: req.ITEM_CD, lot: lot.LOT_NO, qty: take, ts: nowIso() });
+    addStock('WH', req.ITEM_CD, lot.LOT_NO, -take);
+    addStock('LINE', req.ITEM_CD, lot.LOT_NO, take);
+    lines.push({ item: req.ITEM_CD, name: req.ITEM_NM, lot: lot.LOT_NO, qty: take });
+    remain -= take;
+  }
+  return { lines, seq };
+}
+
+const ACTIONS = {
+  sapCreateOrder: {
+    step: 'S0',
+    can: () => true,
+    run(input) {
+      const qty = toInt(input.qty);
+      if (!(qty >= LIMIT.planQty.min && qty <= LIMIT.planQty.max)) return fail('수량은 1~1000 사이 정수여야 합니다');
+      const max = dbOne(`SELECT MAX(CAST(AUFNR AS INTEGER)) AS M FROM MOCK_SAP_ORDER`).M;
+      const aufnr = String(max ? max + 1 : SAP_ORDER_START);
+      // 바깥 세계(가짜 SAP)의 테이블. MES 도메인은 이 테이블을 읽지 않는다 (Design Ref: §3.1)
+      dbRun(`INSERT INTO MOCK_SAP_ORDER (AUFNR, MATNR, GAMNG, GSTRP, GLTRP, CREATED_AT) VALUES (:a, :m, :q, :s, :e, :ts)`,
+        { a: aufnr, m: FG_ITEM, q: qty, s: isoDate(0), e: isoDate(SAP_DUE_DAYS), ts: nowIso() });
+      logEvent('EXT', `[가짜 SAP] 생산오더 ${aufnr} 생성 — ${FG_ITEM} ${qty}대`);
+      return { aufnr, qty };
+    },
+  },
+
+  confirmWo: {
+    step: 'S2',
+    can: (f) => !f.wo && f.pending > 0,
+    run(input) {
+      const order = dbOne(`SELECT ORDER_NO, ITEM_CD, ORDER_QTY FROM IF_PROD_ORDER WHERE ORDER_NO = :no AND CONFIRM_YN = 'N'`,
+        { no: input.orderNo || '' });
+      if (!order) return fail('확정할 생산오더를 선택하세요');
+      const woNo = nextDocNo('WO');
+      dbRun(`INSERT INTO WORK_ORDER (WO_NO, ORDER_NO, ITEM_CD, PLAN_QTY, STATUS, RELEASED_AT)
+             VALUES (:wo, :ord, :item, :qty, 'RELEASED', :ts)`,
+      { wo: woNo, ord: order.ORDER_NO, item: order.ITEM_CD, qty: order.ORDER_QTY, ts: nowIso() });
+      dbRun(`UPDATE IF_PROD_ORDER SET CONFIRM_YN = 'Y' WHERE ORDER_NO = :no`, { no: order.ORDER_NO });
+      logEvent('PROD', `작업지시 ${woNo} 확정 — SAP 오더 ${order.ORDER_NO} · ${order.ITEM_CD} ${order.ORDER_QTY}대`);
+      return { woNo, orderNo: order.ORDER_NO, planQty: order.ORDER_QTY, req: qRequirement(woNo) };
+    },
+  },
+
+  issueMat: {
+    step: 'S3',
+    can: (f) => woIs(f, WO_STATUS.RELEASED) && f.issued === 0,
+    run(input, f) {
+      const woNo = f.wo.WO_NO;
+      const issueNo = nextDocNo('ISS');
+      const lines = [];
+      let seq = 0;
+      for (const req of qRequirement(woNo)) {
+        const r = issueOneItem(issueNo, seq, woNo, req);
+        if (r.error) return r;
+        lines.push(...r.lines);
+        seq = r.seq;
+      }
+      logEvent('INV', `불출 ${issueNo} — ${woNo}용 ${lines.length}행 (창고 → 라인, 자재 Lot FIFO)`);
+      return { woNo, issueNo, lines };
+    },
+  },
+
+  checkEquip: {
+    step: 'S3',
+    can: (f) => woIs(f, WO_STATUS.RELEASED) && f.checked === 0,
+    run(input, f) {
+      const eqs = dbAll(`SELECT EQUIP_CD FROM ROUTING WHERE ITEM_CD = :item ORDER BY OP_SEQ`, { item: f.wo.ITEM_CD });
+      eqs.forEach((e) => {
+        dbRun(`INSERT INTO EQUIP_CHECK (WO_NO, EQUIP_CD, RESULT, CHECKED_AT) VALUES (:wo, :eq, 'OK', :ts)`,
+          { wo: f.wo.WO_NO, eq: e.EQUIP_CD, ts: nowIso() });
+        dbRun(`UPDATE EQUIPMENT SET STATUS = 'CHECKED' WHERE EQUIP_CD = :eq`, { eq: e.EQUIP_CD });
+      });
+      const codes = eqs.map((e) => e.EQUIP_CD);
+      logEvent('MAINT', `설비 점검 완료 — ${codes.join(' · ')} (${f.wo.WO_NO})`);
+      return { woNo: f.wo.WO_NO, codes };
+    },
+  },
+
+  assignWorker: {
+    step: 'S3',
+    can: (f) => woIs(f, WO_STATUS.RELEASED) && f.assigned === 0,
+    run(input, f) {
+      const ops = dbAll(`SELECT OP_CD FROM ROUTING WHERE ITEM_CD = :item ORDER BY OP_SEQ`, { item: f.wo.ITEM_CD });
+      const picks = [];
+      for (const { OP_CD } of ops) {
+        const workerId = (input.assign || {})[OP_CD];
+        const w = dbOne(`SELECT WORKER_ID, WORKER_NM FROM WORKER WHERE WORKER_ID = :id`, { id: workerId || '' });
+        if (!w) return fail(`${OP_CD} 작업자를 선택하세요`);
+        dbRun(`INSERT INTO WORKER_ASSIGN (WO_NO, OP_CD, WORKER_ID, ASSIGNED_AT) VALUES (:wo, :op, :id, :ts)`,
+          { wo: f.wo.WO_NO, op: OP_CD, id: w.WORKER_ID, ts: nowIso() });
+        picks.push({ op: OP_CD, id: w.WORKER_ID, name: w.WORKER_NM });
+      }
+      logEvent('PROD', `작업자 배치 — ${picks.map((p) => `${p.op} ${p.name}`).join(' · ')} (${f.wo.WO_NO})`);
+      return { woNo: f.wo.WO_NO, picks };
+    },
+  },
+
+  startProd: {
+    step: 'S4',
+    can: (f) => woIs(f, WO_STATUS.RELEASED) && isPrepDone(f),
+    run(input, f) {
+      const pbt = toInt(input.pbt);
+      const downtime = toInt(input.downtime);
+      const pri = toNum(input.pri);
+      if (!(pbt >= LIMIT.pbt.min && pbt <= LIMIT.pbt.max)) return fail('계획가동시간(PBT)은 1~1440분 정수입니다 (하루 = 1440분)');
+      if (!(downtime >= 0 && downtime < pbt)) return fail('비가동시간은 0 이상, 계획가동시간 미만 정수여야 합니다');
+      if (!(pri > LIMIT.pri.min && pri <= LIMIT.pri.max)) return fail('표준 사이클타임(PRI)은 0 초과 60분 이하입니다');
+
+      const { WO_NO: woNo, ITEM_CD: item, PLAN_QTY: planQty } = f.wo;
+      const lotNo = nextDocNo('LOT');
+      const ts = nowIso();
+      dbRun(`INSERT INTO PROD_LOT (LOT_NO, WO_NO, ITEM_CD, START_QTY, CREATED_AT) VALUES (:lot, :wo, :item, :qty, :ts)`,
+        { lot: lotNo, wo: woNo, item, qty: planQty, ts });
+      // 이 WO로 불출된 자재 Lot을 Lot별로 합쳐 투입 기록 (INSERT … SELECT)
+      dbRun(`INSERT INTO LOT_INPUT (PROD_LOT_NO, ITEM_CD, MAT_LOT_NO, QTY)
+             SELECT :lot, ITEM_CD, MAT_LOT_NO, SUM(QTY) FROM MAT_ISSUE WHERE WO_NO = :wo GROUP BY ITEM_CD, MAT_LOT_NO`,
+      { lot: lotNo, wo: woNo });
+      const inputs = dbAll(`SELECT ITEM_CD, MAT_LOT_NO, QTY FROM LOT_INPUT WHERE PROD_LOT_NO = :lot`, { lot: lotNo });
+      inputs.forEach((i) => addStock('LINE', i.ITEM_CD, i.MAT_LOT_NO, -i.QTY));
+      dbRun(`UPDATE WORK_ORDER SET STATUS = 'RUNNING', PBT = :pbt, DOWNTIME = :dt, PRI = :pri, STARTED_AT = :ts WHERE WO_NO = :wo`,
+        { pbt, dt: downtime, pri, ts, wo: woNo });
+      const first = dbOne(`SELECT EQUIP_CD FROM ROUTING WHERE ITEM_CD = :item ORDER BY OP_SEQ LIMIT 1`, { item });
+      dbRun(`UPDATE EQUIPMENT SET STATUS = 'RUNNING' WHERE EQUIP_CD = :eq`, { eq: first.EQUIP_CD });
+      logEvent('PROD', `착수 — 생산 Lot ${lotNo} 생성 (자재 Lot ${inputs.length}개 투입) · ${first.EQUIP_CD} 가동`);
+      return { woNo, lotNo, planQty, inputs, pbt, downtime, pri, firstEq: first.EQUIP_CD };
+    },
+  },
+
+  completeOp: {
+    step: 'S5',
+    can: (f, input = {}) => woIs(f, WO_STATUS.RUNNING) && f.opsDone === input.opIdx,
+    run(input, f) {
+      const routing = dbAll(`SELECT r.OP_SEQ, r.OP_CD, r.OP_NM, r.EQUIP_CD, r.INSP_NM FROM ROUTING r
+                             WHERE r.ITEM_CD = :item ORDER BY r.OP_SEQ`, { item: f.wo.ITEM_CD });
+      const i = input.opIdx;
+      const route = routing[i];
+      const next = routing[i + 1] || null;
+      const inQty = i === 0 ? qLotStartQty(f.lotNo)
+        : dbOne(`SELECT GOOD_QTY FROM OPER_RESULT WHERE LOT_NO = :lot AND OP_SEQ = :seq`, { lot: f.lotNo, seq: routing[i - 1].OP_SEQ }).GOOD_QTY;
+      const good = toInt(input.good);
+      const defect = toInt(input.defect);
+      if (!(good >= 0 && defect >= 0)) return fail('양품·불량은 0 이상 정수여야 합니다');
+      if (good + defect !== inQty) return fail(`양품 + 불량 = 투입량(${inQty})이어야 합니다 (현재 합계 ${good + defect})`);
+
+      const worker = dbOne(`SELECT a.WORKER_ID, w.WORKER_NM FROM WORKER_ASSIGN a JOIN WORKER w ON w.WORKER_ID = a.WORKER_ID
+                            WHERE a.WO_NO = :wo AND a.OP_CD = :op`, { wo: f.wo.WO_NO, op: route.OP_CD });
+      dbRun(`INSERT INTO OPER_RESULT (LOT_NO, OP_SEQ, OP_CD, EQUIP_CD, WORKER_ID, IN_QTY, GOOD_QTY, DEFECT_QTY, DONE_AT)
+             VALUES (:lot, :seq, :op, :eq, :wk, :in, :good, :def, :ts)`,
+      { lot: f.lotNo, seq: route.OP_SEQ, op: route.OP_CD, eq: route.EQUIP_CD, wk: worker.WORKER_ID, in: inQty, good, def: defect, ts: nowIso() });
+      dbRun(`UPDATE EQUIPMENT SET STATUS = 'IDLE' WHERE EQUIP_CD = :eq`, { eq: route.EQUIP_CD });
+      if (next) dbRun(`UPDATE EQUIPMENT SET STATUS = 'RUNNING' WHERE EQUIP_CD = :eq`, { eq: next.EQUIP_CD });
+      else dbRun(`UPDATE WORK_ORDER SET STATUS = 'OPS_DONE' WHERE WO_NO = :wo`, { wo: f.wo.WO_NO });
+      logEvent('QUAL', `${route.OP_CD} 실적 — 투입 ${inQty} · 양품 ${good} · 불량 ${defect} · 작업자 ${worker.WORKER_NM} (${f.lotNo})`);
+      return {
+        opIdx: i, op: route.OP_CD, opName: route.OP_NM, inspection: route.INSP_NM, eqCode: route.EQUIP_CD,
+        nextEq: next ? next.EQUIP_CD : null, nextOp: next ? next.OP_CD : null,
+        lotNo: f.lotNo, inQty, good, defect, worker: worker.WORKER_NM,
+      };
+    },
+  },
+
+  inspectFinal: {
+    step: 'S6',
+    can: (f) => woIs(f, WO_STATUS.OPS_DONE),
+    run(input, f) {
+      const last = dbOne(`SELECT GOOD_QTY FROM OPER_RESULT WHERE LOT_NO = :lot ORDER BY OP_SEQ DESC LIMIT 1`, { lot: f.lotNo });
+      const inspQty = last.GOOD_QTY;
+      const failQty = toInt(input.fail);
+      if (!(failQty >= 0 && failQty <= inspQty)) return fail(`불합격 수량은 0 ~ ${inspQty} 사이 정수여야 합니다`);
+      const passQty = inspQty - failQty;
+      const inspNo = nextDocNo('INSP');
+      dbRun(`INSERT INTO INSPECTION (INSP_NO, LOT_NO, INSP_QTY, PASS_QTY, FAIL_QTY, INSP_AT)
+             VALUES (:no, :lot, :insp, :pass, :fail, :ts)`,
+      { no: inspNo, lot: f.lotNo, insp: inspQty, pass: passQty, fail: failQty, ts: nowIso() });
+      dbRun(`UPDATE WORK_ORDER SET STATUS = 'INSPECTED' WHERE WO_NO = :wo`, { wo: f.wo.WO_NO });
+      logEvent('QUAL', `최종검사 ${inspNo} — 검사 ${inspQty} · 합격 ${passQty} · 불합격 ${failQty} (${f.lotNo})`);
+      return { inspNo, lotNo: f.lotNo, inspQty, passQty, failQty };
+    },
+  },
+
+  receiveFg: {
+    step: 'S7',
+    can: (f) => woIs(f, WO_STATUS.INSPECTED),
+    run(input, f) {
+      const { WO_NO: woNo, ITEM_CD: item } = f.wo;
+      const pass = dbOne(`SELECT PASS_QTY FROM INSPECTION WHERE LOT_NO = :lot`, { lot: f.lotNo }).PASS_QTY;
+      const fgSum = () => dbOne(`SELECT IFNULL(SUM(QTY), 0) AS Q FROM STOCK WHERE LOC_CD = 'FG' AND ITEM_CD = :item`, { item }).Q;  // Oracle: NVL
+      const before = fgSum();
+      const rcptNo = nextDocNo('FG');
+      const ts = nowIso();
+      dbRun(`INSERT INTO FG_RECEIPT (RCPT_NO, WO_NO, LOT_NO, ITEM_CD, QTY, RCPT_AT) VALUES (:no, :wo, :lot, :item, :qty, :ts)`,
+        { no: rcptNo, wo: woNo, lot: f.lotNo, item, qty: pass, ts });
+      addStock('FG', item, f.lotNo, pass);
+      dbRun(`UPDATE WORK_ORDER SET STATUS = 'COMPLETED', COMPLETED_AT = :ts WHERE WO_NO = :wo`, { ts, wo: woNo });
+      const kpi = kpiFromRow(qKpiRow(woNo));
+      logEvent('INV', `생산입고 ${rcptNo} — ${item} +${pass} (${f.lotNo})`);
+      logEvent('PROD', `작업지시 ${woNo} 완료 · 달성률 ${pct(kpi.attainment)} · 품질률 ${pct(kpi.quality)} · OEE ${pct(kpi.oee)}`);
+      return { woNo, orderNo: f.wo.ORDER_NO, lotNo: f.lotNo, rcptNo, pass, before, after: fgSum(), kpi };
+    },
+  },
+};
+
+/* =====================================================================
+ * [5-1] 가짜 IS — 바깥 세계(SAP 앞단). Design Ref: §4.1
+ *  MOCK_* 테이블만 읽고 쓴다. MES 업무 테이블은 건드리지 않는다.
+ *  실패 토글(mockIsFailOn)이 켜지면 모든 호출이 500.
+ * ===================================================================== */
+let mockIsFailOn = false;   // 가짜 IS 실패 토글 (메모리 상태 — 새로고침하면 꺼짐)
+/** 실패 토글을 바꾸고 읽는 유일한 통로. 앱 계층은 변수를 직접 쓰지도 읽지도 않는다 (Check 4·5차) */
+const setMockIsFail = (on) => { mockIsFailOn = Boolean(on); };
+const isMockIsFailOn = () => mockIsFailOn;
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** GET /is/sap/prod-orders — 아직 MES에 안 넘긴 SAP 오더를 size건까지 넘기고 '넘김' 표시 */
+function isGetProdOrders(size) {
+  const items = dbAll(`SELECT AUFNR, MATNR, GAMNG, GSTRP, GLTRP FROM MOCK_SAP_ORDER
+                       WHERE DELIVERED_YN = 'N' ORDER BY AUFNR LIMIT :n`, { n: size });
+  items.forEach((it) => dbRun(`UPDATE MOCK_SAP_ORDER SET DELIVERED_YN = 'Y' WHERE AUFNR = :a`, { a: it.AUFNR }));
+  return { status: HTTP.OK, body: { ITEMS: items } };
+}
+
+function routeIs(method, url, body) {
+  if (mockIsFailOn) return { status: HTTP.ERROR, body: { MESSAGE: 'IS 내부 오류(가짜) — 실패 토글이 켜져 있습니다' } };
+  const [path, query = ''] = url.split('?');
+  if (method === 'GET' && path === IS_PATH.PROD_ORDERS) {
+    const size = toInt(new URLSearchParams(query).get('size'));
+    return isGetProdOrders(Number.isNaN(size) ? 1 : size);
+  }
+  const postPaths = [IS_PATH.GOODS_MOVEMENT, IS_PATH.CONFIRMATION, IS_PATH.GOODS_RECEIPT];
+  if (method === 'POST' && postPaths.includes(path)) {
+    const n = (body && Array.isArray(body.ITEMS)) ? body.ITEMS.length : 0;
+    return { status: HTTP.OK, body: { RETURN: 'S', MESSAGE: `${n}건 처리` } };
+  }
+  return { status: HTTP.NOT_FOUND, body: { MESSAGE: `없는 주소: ${method} ${path}` } };
+}
+
+/** IS 호출 1번. 지연 → 라우팅 → MOCK_IS_LOG 기록을 한 트랜잭션으로 */
+async function mockIs(method, url, body = null) {
+  await sleep(IS_LATENCY_MS);
+  const res = tx(() => {
+    const r = routeIs(method, url, body);
+    dbRun(`INSERT INTO MOCK_IS_LOG (METHOD, URL, REQ_BODY, HTTP_STATUS, LOGGED_AT) VALUES (:m, :u, :b, :s, :ts)`,
+      { m: method, u: url, b: body ? JSON.stringify(body) : null, s: r.status, ts: nowIso() });
+    return r;
+  });
+  return res.error ? { status: HTTP.ERROR, body: { MESSAGE: res.error } } : res;
+}
+
+/* =====================================================================
+ * [5-2] IF 엔진 — 공통 send / receive. Design Ref: §4.3
+ *  엔진은 IF를 모른다: 대상·페이로드·후처리는 모두 IF 메타 테이블의 SQL에서 온다.
+ *  IS 호출은 트랜잭션 밖에서 한다 (전처리 tx 커밋 → IS → 후처리 tx).
+ *  버튼과 스케줄러(M4)는 모두 runIf() 하나로 들어온다.
+ * ===================================================================== */
+const ifLocks = new Set();   // 같은 IF가 동시에 두 번 돌지 않게
+
+/** 이력 기록 자체가 실패했을 때 결과 메시지에 덧붙일 문구 (조용히 넘어가지 않게) */
+const HIST_FAIL_TAG = '이력 기록 실패';
+const histNote = (h) => (h && h.error ? ` · ${HIST_FAIL_TAG}: ${h.error}` : '');
+
+/** 이력 1행 기록 (자기 tx). 엔진의 어느 단계에서 실패해도 이력은 남긴다. tx 결과를 돌려준다 */
+function recordSend({ ifId, batchId, trigger, rowCnt, req, status, res, result }) {
+  return tx(() => {
+    dbRun(`INSERT INTO SEND_HISTORY (IF_ID, BATCH_ID, TRIGGER_BY, ROW_CNT, REQ_BODY, HTTP_STATUS, RES_BODY, RESULT, SENT_AT)
+           VALUES (:id, :b, :t, :n, :req, :st, :res, :r, :ts)`,
+    { id: ifId, b: batchId || '-', t: trigger, n: rowCnt, req: req ? JSON.stringify(req) : null,
+      st: status ?? null, res: res ? JSON.stringify(res) : null, r: result, ts: nowIso() });
+    return {};
+  });
+}
+
+/**
+ * 송신: ① BATCH_ID 채번 + PRE_SQL(대상 점유) + SELECT_SQL → ② IS POST → ③ POST_OK/FAIL_SQL + 이력
+ * Plan SC-4: 실패 → E, 재전송 시 PRE_SQL이 IF_RETRY_CNT +1
+ */
+async function sendIf(meta, trigger) {
+  const t = dbOne(`SELECT * FROM IF_TRANSMIT WHERE IF_ID = :id`, { id: meta.IF_ID });
+  const trace = [];
+  const base = { ifId: meta.IF_ID, ifNm: meta.IF_NM, direction: meta.DIRECTION, trigger, trace };
+  const pre = tx(() => {
+    const batchId = nextDocNo('BAT');
+    const claimed = dbRun(t.PRE_SQL, { BATCH_ID: batchId, FETCH_SIZE: meta.FETCH_SIZE });
+    const rows = claimed > 0 ? dbAll(t.SELECT_SQL, { BATCH_ID: batchId }) : [];
+    // 점유한 행 수와 보낼 행 수가 다르면 메타 SQL이 잘못된 것 → 롤백 (P로 조용히 고착되지 않게, Check 갭 #3)
+    if (claimed !== rows.length) return fail(`PRE_SQL 점유 ${claimed}건 ≠ SELECT_SQL ${rows.length}건 — IF_TRANSMIT의 SQL을 확인하세요`);
+    return { batchId, rows };
+  });
+  if (pre.error) {
+    const h = recordSend({ ifId: meta.IF_ID, trigger, rowCnt: 0, res: { MESSAGE: pre.error }, result: 'E' });
+    return { ...base, result: 'E', rowCnt: 0, message: `전처리 실패 — ${pre.error}${histNote(h)}` };
+  }
+  trace.push(...lastTxSql);
+  if (pre.rows.length === 0) {
+    const h = trigger === 'BTN' ? recordSend({ ifId: meta.IF_ID, batchId: pre.batchId, trigger, rowCnt: 0, result: 'Z' }) : null;   // 스케줄러의 빈 실행은 기록 안 함
+    return { ...base, result: 'Z', rowCnt: 0, batchId: pre.batchId, message: `보낼 행이 없습니다 (IF_FLAG N/E 0건)${histNote(h)}` };
+  }
+
+  const req = { IF_ID: meta.IF_ID, BATCH_ID: pre.batchId, ITEMS: pre.rows };
+  const res = await mockIs(meta.HTTP_METHOD, meta.IS_URL, req);
+  const ok = res.status === HTTP.OK;
+  const result = ok ? 'S' : 'E';
+  const post = tx(() => {
+    const n = dbRun(ok ? t.POST_OK_SQL : t.POST_FAIL_SQL, { BATCH_ID: pre.batchId });
+    logEvent(ok ? 'PROD' : 'EXT', `IF ${meta.IF_ID} ${meta.IF_NM} ${ok ? '성공' : '실패'} — ${n}행 → IF_FLAG ${ok ? 'Y' : 'E'} (HTTP ${res.status}, ${pre.batchId})`);
+    return { n };
+  });
+  trace.push(...(post.error ? [] : lastTxSql));
+  const h = recordSend({ ifId: meta.IF_ID, batchId: pre.batchId, trigger, rowCnt: pre.rows.length, req, status: res.status, res: res.body,
+    result: post.error ? 'E' : result });
+  if (post.error) {   // IS는 받았는데 후처리 실패 → 대상 행이 P로 남는다 (실무의 '송신중 고착')
+    return { ...base, result: 'E', rowCnt: pre.rows.length, batchId: pre.batchId, httpStatus: res.status, message: `후처리 실패 — P 고착: ${post.error}${histNote(h)}` };
+  }
+  return { ...base, result, rowCnt: pre.rows.length, batchId: pre.batchId, httpStatus: res.status, message: `${res.body.MESSAGE || ''}${histNote(h)}` };
+}
+
+/** 수신 1건 → 대상 테이블 INSERT. 칼럼은 IF_MASTER_DETAIL 매핑에서 온다 */
+function insertMapped(table, mapping, item, rcvId) {
+  const cols = [...mapping.map((m) => assertIdent(m.MES_COLUMN)), 'RCV_ID', 'RCV_AT'];
+  const params = { RCV_ID: rcvId, RCV_AT: nowIso() };
+  mapping.forEach((m) => { params[m.MES_COLUMN] = item[m.JSON_FIELD] ?? null; });
+  return dbRun(`INSERT INTO ${assertIdent(table)} (${cols.join(', ')}) VALUES (${cols.map((c) => ':' + c).join(', ')})
+                ON CONFLICT DO NOTHING`, params);   // 같은 오더를 두 번 받아도 1행 (Oracle: MERGE … WHEN NOT MATCHED)
+}
+
+/** 수신: ① IS GET → ② tx: RECEIVE_HISTORY + DETAIL 매핑대로 INSERT */
+async function receiveIf(meta, trigger) {
+  const t = dbOne(`SELECT TARGET_TABLE FROM IF_TRANSMIT WHERE IF_ID = :id`, { id: meta.IF_ID });
+  const mapping = dbAll(`SELECT JSON_FIELD, MES_COLUMN FROM IF_MASTER_DETAIL WHERE IF_ID = :id ORDER BY SEQ`, { id: meta.IF_ID });
+  const res = await mockIs(meta.HTTP_METHOD, `${meta.IS_URL}?size=${meta.FETCH_SIZE}`);
+  const ok = res.status === HTTP.OK;
+  const items = ok && Array.isArray(res.body.ITEMS) ? res.body.ITEMS : [];
+  const result = !ok ? 'E' : (items.length === 0 ? 'Z' : 'S');
+  const base = { ifId: meta.IF_ID, ifNm: meta.IF_NM, direction: meta.DIRECTION, trigger, httpStatus: res.status };
+  // Design Ref: §4.3 — Z(받을 것 없음)는 버튼 실행일 때만 이력에 남긴다 (송신과 같은 규칙)
+  if (result === 'Z' && trigger !== 'BTN') return { ...base, result, rowCnt: 0, message: '받을 오더가 없습니다', trace: [] };
+  const r = tx(() => {
+    dbRun(`INSERT INTO RECEIVE_HISTORY (IF_ID, TRIGGER_BY, ROW_CNT, RAW_BODY, HTTP_STATUS, RESULT, RCV_AT)
+           VALUES (:id, :t, :n, :raw, :st, :r, :ts)`,
+    { id: meta.IF_ID, t: trigger, n: items.length, raw: JSON.stringify(res.body), st: res.status, r: result, ts: nowIso() });
+    const rcvId = dbOne(`SELECT last_insert_rowid() AS ID`).ID;   // Oracle: RETURNING RCV_ID INTO …
+    const inserted = items.reduce((sum, it) => sum + insertMapped(t.TARGET_TABLE, mapping, it, rcvId), 0);
+    if (result !== 'Z') {
+      logEvent(ok ? 'PROD' : 'EXT', `IF ${meta.IF_ID} ${meta.IF_NM} ${ok ? `${items.length}건 수신` : '실패'} (HTTP ${res.status})`);
+    }
+    return { inserted };
+  });
+  if (r.error) {
+    // 매핑 INSERT가 실패하면 위 tx의 이력도 롤백된다 → 실패 이력을 별도 tx로 남긴다 (송신의 recordSend와 같은 패턴)
+    const h = tx(() => {
+      dbRun(`INSERT INTO RECEIVE_HISTORY (IF_ID, TRIGGER_BY, ROW_CNT, RAW_BODY, HTTP_STATUS, RESULT, RCV_AT)
+             VALUES (:id, :t, 0, :raw, :st, 'E', :ts)`,
+      { id: meta.IF_ID, t: trigger, raw: JSON.stringify({ MESSAGE: `MES 매핑 실패: ${r.error}`, IS_BODY: res.body }), st: res.status, ts: nowIso() });
+      return {};
+    });
+    return { ...base, result: 'E', rowCnt: 0, message: `수신 후 매핑 실패 — ${r.error} (IS 쪽은 이미 전달 처리됨: 수신 누락)${histNote(h)}`, trace: [] };
+  }
+  return {
+    ...base, result, rowCnt: items.length, orders: items.map((it) => it.AUFNR),
+    message: res.body.MESSAGE || (result === 'Z' ? '받을 오더가 없습니다' : ''), trace: lastTxSql,
+  };
+}
+
+/** 버튼·스케줄러의 유일한 진입점. 같은 IF는 동시에 하나만 */
+async function runIf(ifId, trigger) {
+  if (ifLocks.has(ifId)) return { ifId, result: 'L', rowCnt: 0, message: '이미 실행 중입니다', trace: [] };
+  const meta = dbOne(`SELECT * FROM IF_MASTER WHERE IF_ID = :id`, { id: ifId });
+  if (!meta) return { ifId, result: 'E', rowCnt: 0, message: `IF_MASTER에 없는 IF: ${ifId}`, trace: [] };
+  ifLocks.add(ifId);
+  try {
+    return meta.DIRECTION === 'RCV' ? await receiveIf(meta, trigger) : await sendIf(meta, trigger);
+  } finally {
+    ifLocks.delete(ifId);
+  }
+}
+
+/* =====================================================================
+ * [6] KPI — ISO 22400-2. 순수 함수 (인자만으로 계산)
+ * ===================================================================== */
+const ratio = (a, b) => (b > 0 ? a / b : null);
+
+/** 합계값으로 KPI 계산 (Lot 1개든 누적이든 같은 공식) */
+function kpiFromTotals({ plan, fg, pq, gq, pbt, apt, stdTime }) {
+  const attainment = ratio(fg, plan);
+  const quality = ratio(gq, pq);
+  const availability = ratio(apt, pbt);
+  const performance = ratio(stdTime, apt);
+  const parts = [availability, performance, quality];
+  const oee = parts.every((v) => v !== null) ? availability * performance * quality : null;
+  const warnings = [];
+  if (performance !== null && performance > 1) warnings.push('성능효율이 100%를 넘었습니다 — 표준 사이클타임(PRI) 설정이 비현실적입니다');
+  return { attainment, quality, availability, performance, oee, apt, warnings };
+}
+
+/** V_WO_KPI_BASE 한 행 → KPI. Design Ref: §3.3 — GQ = 최종검사 합격수량 */
+function kpiFromRow(r) {
+  return kpiFromTotals({
+    plan: r.PLAN_QTY, fg: r.FG_QTY, pq: r.PQ, gq: r.GQ,
+    pbt: r.PBT, apt: r.PBT - r.DOWNTIME, stdTime: r.PRI * r.PQ,
+  });
+}
+
+function kpiFromTotalsRow(t) {
+  if (!t || t.CNT === 0) return null;
+  return { ...kpiFromTotals({ plan: t.PLAN, fg: t.FG, pq: t.PQ, gq: t.GQ, pbt: t.PBT, apt: t.APT, stdTime: t.STD_TIME }), count: t.CNT };
+}
+
+/* =====================================================================
+ * [7] 해설 사전 — 버튼별 Input → Process → Output + ISO 위치 + 남는 행
+ * ===================================================================== */
+const OP_TIPS = [
+  '현장 실적 입력이 MES 데이터의 원천입니다. 그래서 실무에서는 바코드·PLC(설비 제어기) 자동 수집이 핵심입니다.',
+  '공정마다 양품만 넘어가니 수량이 계단식으로 줄어듭니다. 이걸 "공정 수율"이라 부릅니다.',
+  '마지막 공정 실적까지 쌓이면 이 Lot은 최종검사 대기입니다. 공정 검사와 출하 검사는 목적이 다릅니다.',
+];
+
+const EXPLAIN = {
+  sapCreateOrder: {
+    title: 'S0 가짜 SAP — 생산오더 생성', areas: ['EXT'], acts: [3],
+    input: (c) => `생산계획 담당자가 SAP에 입력한 품목 ${FG_ITEM} · 수량 ${c.qty}대`,
+    process: () => 'SAP 안에서 생산오더(AUFNR)가 만들어집니다. MES는 아직 이 사실을 모릅니다. S2의 "생산오더 수신"(IF-PP-001)을 눌러야 IS를 거쳐 넘어옵니다.',
+    output: (c) => `SAP 오더 ${c.aufnr} 생성 (MES로 전달 = N). 남는 행: MOCK_SAP_ORDER 1행 — 실무 MES DB에는 없는 "바깥 세계" 테이블`,
+    iso: 'ISO/IEC 62264 Level 4(ERP: 무엇을 얼마나). 아직 MES(Level 3) 경계를 넘지 않았습니다.',
+    tip: () => '실무에서 "SAP엔 오더가 있는데 MES엔 없다"는 문의는 대부분 IF 수신이 안 돈 경우입니다. S2의 수신 버튼이 그 다리입니다.',
+  },
+  /** IF 실행(버튼·스케줄러 공통) 결과 해설. ctx = runIf 결과 */
+  ifRun: {
+    title: '🔌 IF 실행', areas: ['EXT', 'PROD'], acts: [3, 7],
+    input: (c) => (c.direction === 'RCV'
+      ? `IF_MASTER(${c.ifId}: GET ${IF_SEED.master.find((m) => m.id === c.ifId)?.url}) + IF_MASTER_DETAIL 매핑 5칼럼`
+      : `IF_TRANSMIT(${c.ifId})의 PRE_SQL로 점유한 행 (IF_FLAG N 또는 E)`),
+    process: (c) => (c.direction === 'RCV'
+      ? 'IS에서 JSON을 받아 DETAIL 매핑대로 MES 칼럼에 넣고, 받은 원문을 RECEIVE_HISTORY에 남깁니다.'
+      : '전처리(대상 점유 → P) → SELECT_SQL로 JSON 페이로드 생성 → IS POST → 응답에 따라 후처리(Y 또는 E) → SEND_HISTORY 기록. IS 호출은 트랜잭션 밖입니다.'),
+    output: (c) => `결과 ${IF_RESULT_LABEL[c.result] || c.result} (${c.trigger === 'SCHED' ? '스케줄러' : '버튼'}) · ${c.rowCnt}건${c.httpStatus ? ` · HTTP ${c.httpStatus}` : ''}${c.batchId ? ` · ${c.batchId}` : ''}${c.message ? ` — ${c.message}` : ''}`,
+    iso: 'ISO/IEC 62264 Level 3 ↔ Level 4 정보 교환 (B2MML이 표준 메시지 형식. 실무 SAP 연동은 IS(CPI) + JSON/IDoc).',
+    tip: (c) => (c.result === 'E'
+      ? '실패한 행은 IF_FLAG = E로 남습니다. 실패 토글을 끄고 다시 실행하면 PRE_SQL이 E도 다시 잡고 IF_RETRY_CNT를 1 올립니다. 이게 재전송입니다.'
+      : '버튼으로 검증한 이 함수(runIf)를 그대로 스케줄러가 부르게 하는 게 실무 순서입니다. IF 모니터의 ⏱ 스케줄러를 켜 보세요.'),
+  },
+  confirmWo: {
+    title: '① 작업지시 확정', areas: ['PROD'], acts: [3, 4],
+    input: (c) => `수신한 SAP 오더 ${c.orderNo} (${c.planQty}대) + 기준정보(BOM)`,
+    process: () => '현장이 오더를 확정해 작업지시(WORK_ORDER)로 만듭니다. 필요한 자재는 BOM × 계획수량으로 계산합니다.',
+    output: (c) => `작업지시 ${c.woNo} (상태 RELEASED). 필요 자재: ${c.req.map((m) => `${m.ITEM_NM} ${m.REQ_QTY}`).join(', ')}`,
+    iso: 'ISO/IEC 62264-3 · 상세 일정(Detailed Scheduling) → 작업 배정(Dispatching)',
+    tip: () => 'WORK_ORDER.ORDER_NO에 SAP 오더번호가 그대로 붙어 다닙니다. 나중에 실적을 보고할 때 이 번호로 짝을 맞춥니다.',
+  },
+  issueMat: {
+    title: '②-a 불출', areas: ['INV'], acts: [2],
+    input: (c) => `작업지시 ${c.woNo}의 소요량 + 창고(WH) 자재 Lot 재고`,
+    process: () => '창고 자재를 라인(LINE)으로 옮깁니다. 먼저 들어온 Lot부터 꺼내고(FIFO), 한 Lot이 모자라면 다음 Lot에서 마저 떼어 옵니다.',
+    output: (c) => `불출 ${c.issueNo} — ${c.lines.map((l) => `${l.name} ${l.lot} ×${l.qty}`).join(', ')}`,
+    iso: 'ISO/IEC 62264-3 · 재고운영관리(Inventory Operations Management)',
+    tip: () => '구매입고는 이미 ERP에서 끝났습니다. MES가 하는 건 "창고 → 라인" 이동뿐입니다. 베어링처럼 Lot 두 개에 걸쳐 나간 행을 보세요. 이게 M:N 추적의 출발점입니다.',
+  },
+  checkEquip: {
+    title: '②-b 설비 점검', areas: ['MAINT'], acts: [2],
+    input: (c) => `이 작업지시의 공정 순서(Routing)에 들어 있는 설비 — ${c.codes.join(', ')}`,
+    process: () => '가동 전 일상점검(급유, 센서, 안전장치)을 하고 "사용 가능" 상태로 바꿉니다.',
+    output: (c) => `EQUIP_CHECK ${c.codes.length}행 (결과 OK), 설비 상태 대기 → 점검완료`,
+    iso: 'ISO/IEC 62264-3 · 보전운영관리(Maintenance Operations Management)',
+    tip: () => '점검을 건너뛰면 비계획 정지가 생겨 OEE의 가동률이 깎입니다. 보전은 OEE의 첫 번째 방어선입니다.',
+  },
+  assignWorker: {
+    title: '②-c 작업자 배치', areas: ['PROD'], acts: [2, 4],
+    input: () => '근무표(WORKER) + 공정 순서',
+    process: () => '공정마다 누가 일할지 정합니다. 실적에 작업자가 남아야 나중에 "누가 만들었나"까지 추적됩니다.',
+    output: (c) => `WORKER_ASSIGN ${c.picks.length}행: ${c.picks.map((p) => `${p.op} → ${p.name}`).join(', ')}`,
+    iso: 'ISO/IEC 62264-3 · 자원 관리(Resource Management) · 인원(Personnel)',
+    tip: () => '실무에선 자격(교육 이수) 없는 작업자를 배치하면 막는 규칙이 붙습니다. 여기서는 생략했습니다.',
+  },
+  startProd: {
+    title: '③ 착수 — 생산 Lot 생성', areas: ['PROD', 'INV', 'MAINT'], acts: [4, 5],
+    input: (c) => `작업지시 ${c.woNo} · 라인 자재 Lot ${c.inputs.length}개 · PBT ${c.pbt}분 · 비가동 ${c.downtime}분 · PRI ${c.pri}분/대`,
+    process: () => '라인 자재를 투입하면서 생산 Lot 번호를 붙이고 첫 설비를 돌립니다. 어떤 자재 Lot이 들어갔는지 LOT_INPUT에 기록합니다.',
+    output: (c) => `생산 Lot ${c.lotNo} (투입 ${c.planQty}대분). LOT_INPUT ${c.inputs.length}행. 작업지시 RELEASED → RUNNING, ${c.firstEq} 가동`,
+    iso: 'ISO/IEC 62264-3 · 작업 배정(Dispatching) → 실행 관리(Execution Management)',
+    tip: () => 'Lot 번호가 생기는 이 순간부터가 "추적 가능"의 시작입니다. LOT_INPUT은 INSERT … SELECT 한 문장으로 MAT_ISSUE를 Lot별로 합쳐 만듭니다(아래 실행 SQL 참고).',
+  },
+  completeOp: {
+    title: '④ 공정 실적', areas: ['PROD', 'QUAL'], acts: [5, 6],
+    input: (c) => `Lot ${c.lotNo} · ${c.op} 투입 ${c.inQty}대 · 양품 ${c.good} / 불량 ${c.defect} · 작업자 ${c.worker}`,
+    process: (c) => `${c.op} ${c.opName} 작업을 끝내고 ${c.inspection}를 합니다. 실적을 수집하고 양품만 다음 공정으로 보냅니다.`,
+    output: (c) => (c.nextOp
+      ? `OPER_RESULT 1행. ${c.nextOp} 투입량 = ${c.good}대. ${c.eqCode} 대기, ${c.nextEq} 가동중.`
+      : `OPER_RESULT 1행. 최종검사 대기 ${c.good}대. 작업지시 → OPS_DONE.`),
+    iso: 'ISO/IEC 62264-3 · 실행 관리 + 데이터 수집(Data Collection)',
+    tip: (c) => OP_TIPS[c.opIdx],
+  },
+  inspectFinal: {
+    title: '⑤ 최종검사', areas: ['QUAL'], acts: [6, 7],
+    input: (c) => `Lot ${c.lotNo} 마지막 공정 양품 ${c.inspQty}대`,
+    process: () => '출하 기준으로 검사해 합격/불합격을 가릅니다. 합격품만 입고됩니다.',
+    output: (c) => `검사 ${c.inspNo}: 합격 ${c.passQty} · 불합격 ${c.failQty}. 작업지시 → INSPECTED`,
+    iso: 'ISO/IEC 62264-3 · 품질운영관리(Quality Operations Management)',
+    tip: () => 'KPI의 GQ(양품수량)는 이 합격수량입니다. 최종검사에서 걸러진 만큼 품질률이 깎입니다.',
+  },
+  receiveFg: {
+    title: '⑥ 생산입고', areas: ['INV', 'PROD'], acts: [7, 8],
+    input: (c) => `Lot ${c.lotNo} 최종검사 합격 ${c.pass}대`,
+    process: () => '합격품을 완제품 창고(FG)에 넣고 작업지시를 마감합니다. KPI는 저장하지 않고 V_WO_KPI_BASE 뷰로 그때그때 계산합니다.',
+    output: (c) => `FG_RECEIPT ${c.rcptNo}. 완제품 재고 ${c.before} → ${c.after}. 작업지시 ${c.woNo} 완료. KPI: 달성률 ${pct(c.kpi.attainment)} · 품질률 ${pct(c.kpi.quality)} · OEE ${pct(c.kpi.oee)}`,
+    iso: 'ISO/IEC 62264-3 · 추적(Tracking) + 성과 분석 / ISO 22400-2. 실적은 IF로 SAP(Level 4)에 보고됩니다 — 아래 IF 모니터에서 송신 3종을 실행하세요.',
+    tip: (c) => `족보 완성: 자재 Lot → ${c.lotNo} → OP10/20/30 → 검사 → ${c.rcptNo}. 지금 이 사이클의 불출·실적·입고 행은 IF_FLAG = N(미송신) 상태입니다. S0에서 다음 오더를 만들면 다음 사이클입니다.`,
+  },
+  reset: {
+    title: '⟲ DB 초기화', areas: [], acts: [],
+    input: () => '현재 DB 전체 (작업지시, 재고, Lot, 로그, 가짜 SAP 오더)',
+    process: () => 'DB를 버리고 DDL을 다시 실행한 뒤 기준정보, 창고 자재 Lot, IF 메타(IF_MASTER·DETAIL·TRANSMIT)를 시드합니다.',
+    output: () => '작업지시 0건, 창고 재고 = 시드 수량, 로그 비움. (화면 테마는 유지)',
+    iso: '표준 활동이 아닌 시뮬레이터 기능입니다.',
+    tip: () => 'S0에서 SAP 생산오더를 만드는 것부터 다시 시작하세요.',
+  },
+};
+
+/* =====================================================================
+ * [8] 렌더 — 뷰모델(vm)만 읽어 DOM 갱신. DB·도메인 호출 금지.
+ * ===================================================================== */
+/** 렌더 계층 자신의 화면 상태 (DB 아님). 렌더는 vm과 이 ui만 읽는다 — Design Ref: §9.2 */
+const ui = { lastExplain: null, prevStock: null, master: null, histTab: 'send', sqlOut: null, badgesDone: false };
+
+function renderMasterTables() {
+  const m = ui.master;
+  const easy = Object.fromEntries(SEED.bom.map((b) => [b.code, b.easy]));
+  const itemRows = m.items.map((i) => `<tr><td>${esc(i.ITEM_CD)}</td><td>${esc(i.ITEM_NM)}</td><td>${esc(i.ITEM_TYPE)}</td></tr>`).join('');
+  const bomRows = m.bom.map((b) => `<tr><td>${esc(b.CHILD_ITEM_CD)}</td><td>${esc(b.ITEM_NM)} <span class="note">(${esc(easy[b.CHILD_ITEM_CD] || '')})</span></td><td class="num">${esc(b.QTY_PER)}</td></tr>`).join('');
+  const routeRows = m.routing.map((r) => `<tr><td>${esc(r.OP_SEQ)}</td><td>${esc(r.OP_CD)}</td><td>${esc(r.OP_NM)}</td><td>${esc(r.EQUIP_CD)} ${esc(r.EQUIP_NM)}</td><td>${esc(r.INSP_NM)}</td></tr>`).join('');
+  const eqRows = m.equipment.map((e) => `<tr><td>${esc(e.EQUIP_CD)}</td><td>${esc(e.EQUIP_NM)}</td></tr>`).join('');
+  const wkRows = m.workers.map((w) => `<tr><td>${esc(w.WORKER_ID)}</td><td>${esc(w.WORKER_NM)}</td><td>${esc(w.SHIFT_CD)}조</td><td>${esc(w.SKILL_OP || '—')}</td></tr>`).join('');
+  $('#masterTables').innerHTML = `
+    <h4>ITEM(품목)</h4><table><tr><th>ITEM_CD</th><th>ITEM_NM</th><th>TYPE</th></tr>${itemRows}</table>
+    <h4>BOM — ${FG_ITEM} 1대당 소요량</h4><table><tr><th>CHILD_ITEM_CD</th><th>자재</th><th>QTY_PER</th></tr>${bomRows}</table>
+    <h4>ROUTING(공정순서)</h4><table><tr><th>OP_SEQ</th><th>OP_CD</th><th>작업</th><th>설비</th><th>검사</th></tr>${routeRows}</table>
+    <h4>EQUIPMENT(설비)</h4><table><tr><th>EQUIP_CD</th><th>EQUIP_NM</th></tr>${eqRows}</table>
+    <h4>WORKER(작업자)</h4><table><tr><th>WORKER_ID</th><th>이름</th><th>근무조</th><th>주 담당</th></tr>${wkRows}</table>`;
+}
+
+/** 단계 카드 헤더에 ISA-95 활동 번호 뱃지 부착 (1회만) */
+function renderStepBadges() {
+  if (ui.badgesDone) return;
+  ui.badgesDone = true;
+  STEPS.filter((st) => st.card).forEach((st) => {
+    const header = document.querySelector(`.step[data-step="${st.card}"] header`);
+    const badges = st.acts.map((n) => `<span class="act" title="${ACTIVITY[n - 1].en}">활동${n} ${ACTIVITY[n - 1].ko}</span>`).join('');
+    header.insertAdjacentHTML('beforeend', badges);
+  });
+}
+
+/** ②-c 작업자 select (부팅 시 1회). 기본값 = WORKER.SKILL_OP */
+function renderAssignSelects() {
+  const { routing, workers } = ui.master;
+  const selects = routing.map((r) => {
+    const def = workers.find((w) => w.SKILL_OP === r.OP_CD);
+    const opts = workers.map((w) => `<option value="${esc(w.WORKER_ID)}" ${def && def.WORKER_ID === w.WORKER_ID ? 'selected' : ''}>${esc(w.WORKER_NM)}(${esc(w.SHIFT_CD)})</option>`).join('');
+    return `<label for="asg-${esc(r.OP_CD)}">${esc(r.OP_CD)}</label><select id="asg-${esc(r.OP_CD)}" data-assign-op="${esc(r.OP_CD)}">${opts}</select>`;
+  }).join('');
+  $('#assignRow').innerHTML = `${selects}<button type="button" data-action="assignWorker">②-c 작업자 배치</button><span class="chk" id="chkAssign"></span>`;
+}
+
+function renderOpRowsSkeleton() {
+  $('#opRows').innerHTML = ui.master.routing.map((r, i) => `
+    <tr data-op-row="${i}">
+      <td><b>${esc(r.OP_CD)}</b><br><span class="note">${esc(r.OP_NM)}</span></td>
+      <td>${esc(r.EQUIP_CD)} ${esc(r.EQUIP_NM)}<br><span class="note">${esc(r.INSP_NM)}</span></td>
+      <td data-cell="worker">—</td>
+      <td class="num" data-cell="in">—</td>
+      <td><input type="number" min="0" step="1" data-field="good" aria-label="${esc(r.OP_CD)} 양품"></td>
+      <td><input type="number" min="0" step="1" data-field="defect" aria-label="${esc(r.OP_CD)} 불량"></td>
+      <td><button type="button" data-action="completeOp" data-op="${i}">실적 등록</button></td>
+      <td class="num" data-cell="res"></td>
+    </tr>`).join('');
+}
+
+function renderProgress(vm) {
+  const cur = flowStepIndex(vm.flow);
+  $('#progress').innerHTML = STEPS.map((st, i) => {
+    const cls = i < cur ? 'done' : (i === cur ? 'current' : '');
+    const acts = st.acts.map((n) => `활동${n}`).join(' · ');
+    return `<li class="${cls}"><span class="pn">${i < cur ? '✔' : i + 1}</span><span class="pt">${st.title}</span>
+      <div class="ps">${st.sub}</div><div class="ps">ISA-95 ${acts}</div></li>`;
+  }).join('');
+  const lastActs = ui.lastExplain ? EXPLAIN[ui.lastExplain.action].acts : [];
+  $('#acts').innerHTML = '<span class="lbl">ISA-95 8대 활동 (방금 누른 버튼에 해당하면 강조):</span>' +
+    ACTIVITY.map((a) => `<span class="act ${lastActs.includes(a.no) ? 'on' : ''}" title="${a.en}">${a.no}. ${a.ko}(${a.en})</span>`).join('');
+}
+
+/** vm.enabled = 앱 계층이 ACTIONS[key].can(flow)로 미리 계산한 버튼 활성 여부 */
+const isEnabled = (vm, key, opIdx) => (opIdx === undefined ? Boolean(vm.enabled[key]) : Boolean(vm.enabled.completeOp[opIdx]));
+
+/** 버튼 활성 = vm.enabled. 카드 강조 = 켜진 버튼이 있으면 current */
+function renderSteps(vm) {
+  const f = vm.flow;
+  document.querySelectorAll('#stepsPanel [data-action]').forEach((btn) => {
+    const opIdx = btn.dataset.op === undefined ? undefined : Number(btn.dataset.op);
+    btn.disabled = !isEnabled(vm, btn.dataset.action, opIdx);
+  });
+  const cur = flowStepIndex(f);
+  STEPS.forEach((st, i) => {
+    if (!st.card) return;
+    const card = document.querySelector(`.step[data-step="${st.card}"]`);
+    const active = Boolean(card.querySelector('[data-action]:not(:disabled)'));
+    card.classList.toggle('current', active);
+    card.classList.toggle('done', !active && i < cur);
+    card.classList.toggle('locked', !active && i > cur);
+  });
+  $('#selOrder').disabled = !vm.enabled.confirmWo;
+  document.querySelectorAll('[data-assign-op]').forEach((s) => { s.disabled = !vm.enabled.assignWorker; });
+  ['#inPbt', '#inDown', '#inPri'].forEach((id) => { $(id).disabled = !vm.enabled.startProd; });
+}
+
+function renderSap(vm) {
+  $('#sapRows').innerHTML = vm.sapOrders.length === 0
+    ? '<tr><td colspan="5" class="empty">SAP 생산오더가 없습니다 — 수량을 넣고 생성하세요</td></tr>'
+    : vm.sapOrders.map((o) => `<tr><td><b>${esc(o.AUFNR)}</b></td><td>${esc(o.MATNR)}</td><td class="num">${esc(o.GAMNG)}</td>
+        <td>${esc(o.GSTRP)} ~ ${esc(o.GLTRP)}</td><td><span class="chip ${esc(o.DELIVERED_YN)}">${o.DELIVERED_YN === 'Y' ? '전달됨' : '대기'}</span></td></tr>`).join('');
+}
+
+function renderWoStep(vm) {
+  const sel = $('#selOrder');
+  const prev = sel.value;
+  sel.innerHTML = vm.pendingOrders.length === 0
+    ? '<option value="">(수신한 오더 없음)</option>'
+    : vm.pendingOrders.map((o) => `<option value="${esc(o.ORDER_NO)}">${esc(o.ORDER_NO)} · ${esc(o.ITEM_CD)} ${esc(o.ORDER_QTY)}대</option>`).join('');
+  if (vm.pendingOrders.some((o) => o.ORDER_NO === prev)) sel.value = prev;
+  const wo = vm.flow.wo;
+  $('#reqPreview').innerHTML = wo
+    ? `<b>${esc(wo.WO_NO)}</b> 필요 자재(BOM × ${esc(wo.PLAN_QTY)}): ${vm.req.map((m) => `${esc(m.ITEM_NM)} ${esc(m.REQ_QTY)}`).join(' · ')}`
+    : '';
+}
+
+function renderPrep(vm) {
+  const f = vm.flow;
+  const mark = (id, done, text) => {
+    const el = $(id);
+    el.className = done ? 'chk ok' : 'chk';
+    el.textContent = done ? `✔ ${text}` : (f.wo && f.wo.STATUS === WO_STATUS.RELEASED ? '대기' : '');
+  };
+  mark('#chkIssue', f.issued > 0, `MAT_ISSUE ${f.issued}행`);
+  mark('#chkEquip', f.checked > 0, `EQUIP_CHECK ${f.checked}행`);
+  mark('#chkAssign', f.assigned > 0, `WORKER_ASSIGN ${f.assigned}행`);
+  $('#issueResult').innerHTML = vm.issueLines.length === 0 ? ''
+    : `불출 ${esc(vm.issueLines[0].ISSUE_NO)}: ${vm.issueLines.map((l) => `${esc(l.ITEM_CD)} <b>${esc(l.MAT_LOT_NO)}</b>×${esc(l.QTY)}`).join(' · ')}`;
+}
+
+function opInQty(vm, i) {
+  if (!vm.flow.lotNo) return null;
+  if (i === 0) return vm.lotStartQty;
+  return vm.opResults[i - 1] ? vm.opResults[i - 1].GOOD_QTY : null;
+}
+
+function renderOpRows(vm) {
+  const f = vm.flow;
+  const workerOf = Object.fromEntries(vm.assigned.map((a) => [a.OP_CD, a.WORKER_NM]));
+  ui.master.routing.forEach((r, i) => {
+    const row = document.querySelector(`[data-op-row="${i}"]`);
+    const active = isEnabled(vm, 'completeOp', i);
+    const done = vm.opResults[i];
+    const inQty = done ? done.IN_QTY : opInQty(vm, i);
+    row.classList.toggle('active', active);
+    row.querySelector('[data-cell="worker"]').textContent = done ? done.WORKER_NM : (workerOf[r.OP_CD] || '—');
+    row.querySelector('[data-cell="in"]').textContent = inQty === null ? '—' : inQty;
+    row.querySelector('[data-cell="res"]').innerHTML = done ? `<span style="color:var(--ok)">✔ ${esc(done.GOOD_QTY)}/${esc(done.DEFECT_QTY)}</span>` : '';
+    row.dataset.inqty = inQty === null ? '' : String(inQty);
+    const good = row.querySelector('[data-field="good"]');
+    const defect = row.querySelector('[data-field="defect"]');
+    good.disabled = !active;
+    defect.disabled = !active;
+    if (done) { good.value = done.GOOD_QTY; defect.value = done.DEFECT_QTY; row.dataset.key = ''; return; }
+    if (!active) { good.value = ''; defect.value = ''; row.dataset.key = ''; return; }
+    const key = `${f.lotNo}-${i}`;
+    if (row.dataset.key === key) return;   // 사용자가 입력 중인 값 유지
+    const d = Math.min(SEED.defaults.defects[i] ?? 0, inQty);
+    defect.value = d;
+    good.value = inQty - d;
+    row.dataset.key = key;
+  });
+}
+
+function renderInspect(vm) {
+  const f = vm.flow;
+  const active = vm.enabled.inspectFinal;
+  const last = vm.opResults[ui.master.routing.length - 1];
+  const inspQty = active && last ? last.GOOD_QTY : null;
+  const inFail = $('#inFail');
+  inFail.disabled = !active;
+  if (!active) {
+    inFail.dataset.key = '';
+    $('#inspQty').textContent = '—';
+    $('#passQty').textContent = '—';
+    return;
+  }
+  if (inFail.dataset.key !== f.lotNo) {   // Lot이 바뀌었을 때만 기본값으로
+    inFail.value = SEED.defaults.finalFail;
+    inFail.dataset.key = f.lotNo;
+  }
+  $('#inspQty').textContent = inspQty;
+  inFail.dataset.inspqty = String(inspQty);
+  updatePassPreview();
+}
+
+function updatePassPreview() {
+  const insp = toInt($('#inFail').dataset.inspqty);
+  const fl = toInt($('#inFail').value);
+  $('#passQty').textContent = Number.isNaN(insp) || Number.isNaN(fl) ? '—' : insp - fl;
+}
+
+function renderS7Note(vm) {
+  const f = vm.flow;
+  $('#s7Note').textContent = !f.wo && f.completed > 0
+    ? `✔ ${f.completed}개 사이클 완료! S0에서 다음 오더를 만들면 다음 사이클 — 새 Lot이 시작되고 KPI가 누적됩니다.`
+    : '';
+}
+
+function renderWo(vm) {
+  const w = vm.woCard;
+  if (!w) {
+    $('#woCard').innerHTML = '<div class="empty">작업지시 없음 — S0에서 SAP 오더를 만들고 S2에서 수신·확정하세요</div>';
+    return;
+  }
+  $('#woCard').innerHTML = `
+    <dl class="wo-grid">
+      <dt>WO_NO</dt><dd>${esc(w.WO_NO)}</dd><dt>STATUS</dt><dd><span class="chip ${esc(w.STATUS)}">${esc(WO_STATUS_LABEL[w.STATUS] || w.STATUS)}</span></dd>
+      <dt>SAP 오더</dt><dd>${esc(w.ORDER_NO)}</dd><dt>계획수량</dt><dd class="num">${esc(w.PLAN_QTY)}대</dd>
+      <dt>생산 Lot</dt><dd>${esc(w.LOT_NO || '— (착수 시 생성)')}</dd><dt>공정 진행</dt><dd class="num">${esc(w.OPS_DONE)} / ${esc(ui.master.routing.length)}</dd>
+      <dt>검사 합격</dt><dd class="num">${esc(w.PASS_QTY ?? '—')}</dd><dt>완제품</dt><dd class="num">${w.FG_QTY === null ? '—' : esc(w.FG_QTY) + '대'}</dd>
+    </dl>
+    <div class="note">총 작업지시 ${esc(w.TOTAL_WO)}건 · 완료 ${esc(w.DONE_WO)}건</div>`;
+}
+
+function renderStock(vm) {
+  const keyOf = (s) => `${s.LOC_CD}|${s.ITEM_CD}|${s.LOT_NO}`;
+  const now = Object.fromEntries(vm.stock.map((s) => [keyOf(s), s.QTY]));
+  $('#invRows').innerHTML = vm.stock.length === 0
+    ? '<tr><td colspan="4" class="empty">재고 없음</td></tr>'
+    : vm.stock.map((s) => {
+      const changed = ui.prevStock && ui.prevStock[keyOf(s)] !== s.QTY;
+      return `<tr class="${changed ? 'flash' : ''}"><td><span class="tag ${LOC_TAG[s.LOC_CD] || 'inv'}">${esc(LOC_LABEL[s.LOC_CD] || s.LOC_CD)}</span></td>
+        <td>${esc(s.ITEM_CD)} <span class="note">${esc(s.ITEM_NM)}</span></td><td>${esc(s.LOT_NO)}</td>
+        <td class="num" style="text-align:right"><b>${esc(s.QTY)}</b></td></tr>`;
+    }).join('');
+  ui.prevStock = now;
+}
+
+function renderEquipment(vm) {
+  $('#eqList').innerHTML = vm.equipment.map((e) => `<div class="eq ${esc(e.STATUS)}"><b>${esc(e.EQUIP_CD)} ${esc(e.EQUIP_NM)}</b>
+    <span class="note">${esc(e.OP_CD || '')}</span><div class="st">${esc(EQ_STATUS_LABEL[e.STATUS] || e.STATUS)}</div></div>`).join('');
+}
+
+function renderGenealogy(vm) {
+  if (vm.genealogy.length === 0) {
+    $('#genRows').innerHTML = '<tr><td colspan="9" class="empty">아직 작업지시가 없습니다</td></tr>';
+    return;
+  }
+  const cell = (v) => (v === null || v === undefined ? '—' : esc(v));
+  $('#genRows').innerHTML = vm.genealogy.map((g) => `
+    <tr><td><b>${cell(g.LOT_NO)}</b></td><td>${esc(g.WO_NO)}<br><span class="note">${esc(g.ORDER_NO)}</span></td>
+      <td class="wrap">${cell(g.MAT_LOTS)}</td>
+      <td class="num">${cell(g.OP10)}</td><td class="num">${cell(g.OP20)}</td><td class="num">${cell(g.OP30)}</td>
+      <td class="num">${g.PASS_QTY === null ? '—' : `${esc(g.PASS_QTY)} / ${esc(g.FAIL_QTY)}`}</td>
+      <td class="num">${cell(g.FG_QTY)}</td>
+      <td><span class="chip ${esc(g.STATUS)}">${esc((WO_STATUS_LABEL[g.STATUS] || g.STATUS).split('(')[0])}</span></td></tr>`).join('');
+}
+
+function kpiCard({ name, iso, value, cum, formula, formulaNum, meaning, extra = '' }) {
+  return `<div class="kpi">
+    <div class="kn">${name} <span class="src ${iso ? 'iso' : ''}">${iso ? 'ISO 22400-2' : '현장 관행 지표'}</span></div>
+    <div class="kpi-big">${value}</div>
+    <div class="cum">누적: ${cum}</div>
+    <div class="f">공식: ${formula}</div>
+    <div class="fn">${formulaNum}</div>
+    ${extra}
+    <div class="mean">💬 ${meaning}</div>
+  </div>`;
+}
+
+function bar(label, v) {
+  const w = v === null ? 0 : Math.min(v, 1) * 100;
+  return `<div class="bar"><span>${label}</span><div class="track"><div class="fill" style="width:${esc(w)}%"></div></div><span class="num">${pct(v)}</span></div>`;
+}
+
+function renderKpi(vm) {
+  const a = vm.kpiLast;
+  const k = a ? kpiFromRow(a) : null;
+  const cum = kpiFromTotalsRow(vm.kpiTotals);
+  const wait = '⑥ 생산입고 후 계산됩니다';
+  const lotLbl = a ? ` (${esc(a.LOT_NO)})` : '';
+  const cumTxt = (key) => (cum ? `${pct(cum[key])} · ${esc(cum.count)}개 Lot` : '—');
+  const warn = k && k.warnings.length ? `<div class="warnline">⚠ ${k.warnings.join(' / ')}</div>` : '';
+
+  $('#kpiCards').innerHTML = [
+    kpiCard({
+      name: '달성률', iso: false, value: k ? pct(k.attainment) : '—', cum: cumTxt('attainment'),
+      formula: '생산입고 수량 ÷ 계획수량',
+      formulaNum: k ? `= ${esc(a.FG_QTY)} ÷ ${esc(a.PLAN_QTY)}${lotLbl}` : wait,
+      meaning: '"하기로 한 만큼 만들었나?" ISO 22400-2에 정의된 KPI가 아니라, 표준 데이터(계획수량·생산량)로 만드는 현장 관행 지표입니다.',
+    }),
+    kpiCard({
+      name: '품질률 (Quality ratio)', iso: true, value: k ? pct(k.quality) : '—', cum: cumTxt('quality'),
+      formula: 'GQ(최종검사 합격) ÷ PQ(OP10 투입)',
+      formulaNum: k ? `= ${esc(a.GQ)} ÷ ${esc(a.PQ)}${lotLbl}` : wait,
+      meaning: '"만든 것 중 쓸 만한 게 몇 %?" 공정 불량과 최종검사 불합격이 모두 반영됩니다.',
+    }),
+    kpiCard({
+      name: 'OEE (설비종합효율)', iso: true, value: k ? pct(k.oee) : '—', cum: cumTxt('oee'),
+      formula: '가동률 × 성능효율 × 품질률',
+      formulaNum: k ? `= ${pct(k.availability)} × ${pct(k.performance)} × ${pct(k.quality)}${lotLbl}` : wait,
+      extra: `${bar('가동률', k ? k.availability : null)}${bar('성능', k ? k.performance : null)}${bar('품질', k ? k.quality : null)}
+        <div class="f">가동률 = APT(실가동시간) ÷ PBT(계획가동시간)${k ? ` = ${esc(k.apt)} ÷ ${esc(a.PBT)}분` : ''} → "멈추지 않고 돌았나?"</div>
+        <div class="f">성능효율 = PRI(표준 사이클타임) × PQ ÷ APT${k ? ` = ${esc(a.PRI)} × ${esc(a.PQ)} ÷ ${esc(k.apt)}` : ''} → "제 속도로 만들었나?"</div>
+        <div class="f">품질률 = GQ ÷ PQ → "제대로 만들었나?"</div>${warn}`,
+      meaning: '"설비가 낼 수 있는 최대치 중 실제로 낸 몫." 세 가지 손실(멈춤·느림·불량)을 한 숫자로 보여줍니다.',
+    }),
+  ].join('');
+}
+
+/** D-1: 버튼이 실행한 SQL + 바인딩 값. txNote = 트랜잭션 설명 (업무 버튼은 1개, IF는 IS 호출 전후 2개) */
+function sqlTraceHtml(trace, txNote = '한 트랜잭션') {
+  if (!trace || trace.length === 0) return '';
+  const body = trace.map((t) => {
+    const binds = Object.entries(t.params || {}).map(([k, v]) => `:${k} = ${typeof v === 'string' ? `'${v}'` : v}`).join(', ');
+    return `${esc(t.sql)};${binds ? `\n<span class="bind">  -- ${esc(binds)}</span>` : ''}`;
+  }).join('\n\n');
+  return `<details class="sql-trace"><summary>▶ 이 버튼이 실행한 SQL (${trace.length}문장, ${txNote})</summary><pre>${body}</pre></details>`;
+}
+
+function renderExplain() {
+  const le = ui.lastExplain;
+  if (!le) {
+    $('#explainTitle').textContent = '';
+    $('#explain').innerHTML = '<div class="empty">👉 S0의 "SAP 생산오더 생성"부터 눌러보세요. 버튼을 누를 때마다 여기에 [들어오는 것 → 하는 일 → 바뀌는 결과], ISO 표준 위치, 그리고 그 버튼이 실행한 SQL이 표시됩니다.</div>';
+    return;
+  }
+  const e = EXPLAIN[le.action];
+  const c = le.ctx;
+  const titles = {
+    completeOp: () => `④ ${c.op} 실적 + ${c.inspection}`,
+    ifRun: () => `🔌 ${c.ifId} ${c.ifNm || ''} — ${IF_RESULT_LABEL[c.result] || c.result}`,
+  };
+  const title = titles[le.action] ? titles[le.action]() : e.title;
+  $('#explainTitle').textContent = `— ${title}`;
+  const tags = e.areas.map(areaTag).join(' ');
+  const acts = e.acts.map((n) => `<span class="act on">${n}. ${ACTIVITY[n - 1].ko}(${ACTIVITY[n - 1].en})</span>`).join(' ');
+  $('#explain').innerHTML = `
+    <div class="ipo">
+      <div class="box"><h4>📥 들어오는 것 (Input)</h4><p>${esc(e.input(c))}</p></div>
+      <div class="arrow">➜</div>
+      <div class="box"><h4>⚙️ 하는 일 (Process)</h4><p>${esc(e.process(c))}</p></div>
+      <div class="arrow">➜</div>
+      <div class="box"><h4>📤 바뀌는 결과 (Output)</h4><p>${esc(e.output(c))}</p></div>
+    </div>
+    <div class="iso">📍 <b>ISO 표준 위치</b> ${tags} ${acts}<br>${esc(e.iso)}</div>
+    <div class="tip">💡 <b>실무 한마디</b> — ${esc(e.tip(c))}</div>
+    ${sqlTraceHtml(le.sql, le.action === 'ifRun' && c.direction === 'SND' ? '트랜잭션 2개: IS 호출 전 전처리 / 호출 후 후처리' : '한 트랜잭션')}`;
+}
+
+function renderLog(vm) {
+  $('#log').innerHTML = vm.log.length === 0
+    ? '<li class="empty">아직 기록이 없습니다</li>'
+    : vm.log.map((l) => `<li><time>${esc(timeOf(l.TS))}</time>${AREA[l.AREA] ? areaTag(l.AREA) : esc(l.AREA)}<span>${esc(l.MSG)}</span></li>`).join('');
+}
+
+/** 송신 행 대기 건수: N(미송신) · E(에러) · P(송신중) */
+function flagCells(flags) {
+  if (!flags) return '<span class="note">—</span>';
+  return ['N', 'E', 'P'].map((k) => `<span class="if-cnt ${flags[k] > 0 ? k : ''}">${k} ${esc(flags[k])}건</span>`).join(' · ');
+}
+
+function renderIfRows(vm) {
+  $('#ifRows').innerHTML = vm.ifRows.map((r) => {
+    const running = vm.ifRunning.includes(r.IF_ID);
+    const last = r.last
+      ? `<span class="if-res ${esc(r.last.RESULT)}">${esc(IF_RESULT_LABEL[r.last.RESULT] || r.last.RESULT)}</span>
+         <span class="note">${esc(r.last.HTTP_STATUS ?? '—')} · ${esc(r.last.ROW_CNT)}건 · ${esc(timeOf(r.last.AT))}</span>`
+      : '<span class="note">실행 전</span>';
+    return `<tr><td><b>${esc(r.IF_ID)}</b></td><td>${esc(r.IF_NM)}</td>
+      <td>${r.DIRECTION === 'RCV' ? '수신 ⬅' : '송신 ➡'} <span class="note">${esc(r.HTTP_METHOD)}</span></td>
+      <td><code>${esc(r.IS_URL)}</code></td><td>${esc(r.TARGET_TABLE || '—')}</td>
+      <td>${flagCells(r.flags)}</td><td>${last}</td>
+      <td><button type="button" data-if-run="${esc(r.IF_ID)}" ${running ? 'disabled' : ''}>${running ? '실행중…' : '실행'}</button></td></tr>`;
+  }).join('');
+}
+
+/** JSON 문자열 → 펼침 상자 (원문 확인용) */
+function jsonBox(label, raw) {
+  if (!raw) return '';
+  let pretty = raw;
+  try { pretty = JSON.stringify(JSON.parse(raw), null, 2); } catch (e) { /* 원문 그대로 */ }
+  return `<details><summary>${label}</summary><pre>${esc(pretty)}</pre></details>`;
+}
+
+const HISTORY_VIEW = Object.freeze({
+  send: { head: ['SEND_ID', 'IF_ID', 'BATCH_ID', '실행', '건수', 'HTTP', '결과', '시각', '원문'],
+    row: (h) => [esc(h.ID), esc(h.IF_ID), esc(h.BATCH_ID), esc(h.TRIGGER_BY), esc(h.ROW_CNT), esc(h.HTTP_STATUS ?? '—'),
+      `<span class="if-res ${esc(h.RESULT)}">${esc(IF_RESULT_LABEL[h.RESULT] || h.RESULT)}</span>`, esc(timeOf(h.AT)),
+      jsonBox('요청', h.REQ_BODY) + jsonBox('응답', h.RES_BODY)] },
+  recv: { head: ['RCV_ID', 'IF_ID', '실행', '건수', 'HTTP', '결과', '시각', '원문'],
+    row: (h) => [esc(h.ID), esc(h.IF_ID), esc(h.TRIGGER_BY), esc(h.ROW_CNT), esc(h.HTTP_STATUS ?? '—'),
+      `<span class="if-res ${esc(h.RESULT)}">${esc(IF_RESULT_LABEL[h.RESULT] || h.RESULT)}</span>`, esc(timeOf(h.AT)),
+      jsonBox('받은 JSON', h.RAW_BODY)] },
+  is: { head: ['LOG_ID', 'METHOD', 'URL', 'HTTP', '시각', 'IS가 받은 요청'],
+    row: (h) => [esc(h.ID), esc(h.METHOD), `<code>${esc(h.URL)}</code>`, esc(h.HTTP_STATUS ?? '—'), esc(timeOf(h.AT)), jsonBox('본문', h.REQ_BODY)] },
+});
+
+function renderHistory(vm) {
+  const view = HISTORY_VIEW[ui.histTab];
+  document.querySelectorAll('#histTabs [data-hist]').forEach((b) => b.classList.toggle('on', b.dataset.hist === ui.histTab));
+  $('#histHead').innerHTML = `<tr>${view.head.map((h) => `<th>${h}</th>`).join('')}</tr>`;
+  $('#histRows').innerHTML = vm.history.length === 0
+    ? `<tr><td colspan="${view.head.length}" class="empty">아직 이력이 없습니다</td></tr>`
+    : vm.history.map((h) => `<tr>${view.row(h).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('');
+}
+
+function renderIfPanel(vm) {
+  $('#isFailToggle').checked = vm.isFail;
+  $('#isFailLabel').classList.toggle('on', vm.isFail);
+  renderSchedInfo(vm.sched);
+  renderIfRows(vm);
+  renderHistory(vm);
+  document.querySelectorAll('#stepsPanel [data-if-run]').forEach((b) => { b.disabled = vm.ifRunning.includes(b.dataset.ifRun); });
+}
+
+/** sched = 앱 계층의 schedView() 결과 { on, ticking, nextAt } */
+function renderSchedInfo(s) {
+  const btn = $('#schedBtn');
+  btn.textContent = s.on ? '⏱ 스케줄러 ON' : '⏱ 스케줄러 OFF';
+  btn.classList.toggle('ghost', !s.on);
+  if (!s.on) {
+    $('#schedInfo').textContent = `켜면 ${SCHED_INTERVAL_MS / 1000}초마다 IF(수신 → 송신 순)를 버튼과 같은 runIf()로 돌립니다. 빈 실행(대상 없음)은 이력에 남기지 않습니다`;
+    return;
+  }
+  const left = Math.max(0, Math.ceil((s.nextAt - Date.now()) / 1000));
+  $('#schedInfo').textContent = s.ticking ? '지금 실행 중…' : `다음 실행까지 ${left}초`;
+}
+
+/** DB 툴 예제 버튼 (1회) */
+function renderSqlExamples() {
+  $('#sqlExamples').innerHTML = SQL_EXAMPLES
+    .map((x) => `<button type="button" class="ghost" data-sql-ex="${x.key}">${esc(x.label)}</button>`).join('');
+}
+
+function sqlSetHtml(set) {
+  const shown = set.values.slice(0, SQL_RESULT_MAX_ROWS);
+  const head = set.columns.map((c) => `<th>${esc(c)}</th>`).join('');
+  const rows = shown.map((r) => `<tr>${r.map((v) => `<td>${v === null ? '<span class="sql-null">NULL</span>' : esc(v)}</td>`).join('')}</tr>`).join('');
+  const total = esc(set.values.length);
+  const count = set.values.length > shown.length ? `${total}행 중 ${SQL_RESULT_MAX_ROWS}행 표시` : `${total}행`;
+  return `<div class="sql-set"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div><div class="note">${count}</div>`;
+}
+
+function renderSqlResult() {
+  const out = ui.sqlOut;
+  if (!out) {
+    $('#sqlStatus').textContent = '';
+    $('#sqlResult').innerHTML = '';
+    return;
+  }
+  $('#sqlStatus').textContent = `결과셋 ${out.results.length}개 · ${out.changed}행 변경 · ${out.ms ?? 0}ms`;
+  // 변경 수가 0이어도 표시한다: CREATE/DROP 같은 DDL은 total_changes()에 잡히지 않기 때문 (Check 4차 G3)
+  const partial = out.error ? `\n(오류 앞 문장은 이미 반영됨 — ${esc(out.changed)}행 변경, 자동 커밋)` : '';
+  const err = out.error ? `<div class="sql-err">⚠ ${esc(out.error)}${partial}</div>` : '';
+  const stray = out.strayTx
+    ? '<div class="sql-err">⚠ 트랜잭션이 열린 채 끝나서 롤백했습니다. 그 트랜잭션 안의 변경은 반영되지 않았습니다 (DB 툴은 자동 커밋 전용)</div>'
+    : '';
+  const done = !out.error && out.results.length === 0 ? `<div class="note">✔ 실행 완료 — ${esc(out.changed)}행 변경. 화면 전체를 다시 그렸습니다</div>` : '';
+  $('#sqlResult').innerHTML = stray + err + done + out.results.map(sqlSetHtml).join('');
+}
+
+function renderSaveBadge(ok) {
+  const b = $('#saveBadge');
+  // Design Ref: §5.6 — 실패하면 다운로드로 보관하라고 안내
+  b.textContent = ok ? '💾 자동 저장(localStorage · SQLite)' : '⚠ 저장 실패 — DB 다운로드로 보관하세요';
+  b.classList.toggle('warn', !ok);
+}
+
+/** 화면 전체. vm = 조회 결과(buildViewModel) + 앱 상태(appState). 이 함수는 DB·도메인·엔진을 부르지 않는다 */
+function renderAll(vm) {
+  renderProgress(vm);
+  renderSteps(vm);
+  renderSap(vm);
+  renderWoStep(vm);
+  renderPrep(vm);
+  renderOpRows(vm);
+  renderInspect(vm);
+  renderS7Note(vm);
+  renderWo(vm);
+  renderStock(vm);
+  renderEquipment(vm);
+  renderGenealogy(vm);
+  renderKpi(vm);
+  renderExplain();
+  renderLog(vm);
+  renderIfPanel(vm);
+  renderSaveBadge(vm.storageOk);
+}
+
+/* =====================================================================
+ * [9] 앱 — dispatch가 유일한 업무 변경 통로. 이벤트 위임, 테마, 부팅
+ * ===================================================================== */
+const sched = { on: false, timerId: null, uiTimerId: null, nextAt: null, ticking: false };   // 스케줄러 (메모리. 새로고침하면 OFF)
+const schedView = () => ({ on: sched.on, ticking: sched.ticking, nextAt: sched.nextAt });
+
+/**
+ * 렌더에 넘길 앱 상태: 버튼 활성(can 결과), 실행 중인 IF, 실패 토글, 스케줄러, 저장 상태.
+ * 렌더가 도메인·엔진을 직접 보지 않게 여기서 값으로 바꿔 준다. Design Ref: §9.2
+ */
+function appState(flow) {
+  const can = (key, input) => ACTIONS[key].can(flow, input);
+  const enabled = Object.fromEntries(Object.keys(ACTIONS).map((k) => [k, can(k)]));
+  enabled.completeOp = ui.master.routing.map((_, i) => can('completeOp', { opIdx: i }));
+  return { enabled, ifRunning: [...ifLocks], isFail: isMockIsFailOn(), sched: schedView(), storageOk };
+}
+
+/**
+ * 화면 전체 그리기. DB 툴로 테이블을 지우는 등 DB가 깨져도 앱이 멈추지 않게
+ * 실패하면 상단에 안내를 띄우고 [DB 초기화]로 복구하게 한다.
+ */
+function render() {
+  try {
+    const vm = buildViewModel({ histTab: ui.histTab });
+    renderAll({ ...vm, ...appState(vm.flow) });
+    $('#fatalBox')?.remove();
+    return true;
+  } catch (e) {
+    showFatal(`화면을 그리지 못했습니다 — ${e.message}. DB 툴에서 고치거나 ⟲ DB 초기화를 누르세요`);
+    return false;
+  }
+}
+
+function showBanner(id, msg) {
+  document.getElementById(id)?.remove();
+  document.body.insertAdjacentHTML('afterbegin', `<div class="boot-err" id="${id}" role="alert">⚠ ${esc(msg)}</div>`);
+}
+const showFatal = (msg) => showBanner('fatalBox', msg);
+
+function showError(step, msg) {
+  clearErrors();
+  const el = document.querySelector(`[data-err="${step}"]`);
+  if (el) el.textContent = '⚠ ' + msg;
+}
+function clearErrors() {
+  document.querySelectorAll('.err').forEach((el) => { el.textContent = ''; });
+}
+
+function resetInputs() {
+  const d = SEED.defaults;
+  $('#inSapQty').value = d.sapQty;
+  $('#inPbt').value = d.pbt;
+  $('#inDown').value = d.downtime;
+  $('#inPri').value = d.pri;
+  $('#inFail').dataset.key = '';
+  document.querySelectorAll('[data-op-row]').forEach((row) => { row.dataset.key = ''; });
+}
+
+function doReset() {
+  // IF가 IS 응답을 기다리는 중에 DB를 바꿔치기하면, 응답 뒤 후처리가 새 DB에 엉뚱한 행을 쓴다 (Check 3차 버그 4)
+  if (ifLocks.size > 0 || sched.ticking) {
+    showFatal('IF가 실행 중입니다. 끝난 뒤(또는 스케줄러를 끈 뒤) 다시 초기화하세요');
+    return;
+  }
+  if (!window.confirm('DB를 초기화할까요? 작업지시·재고·로그가 모두 지워지고 기준정보만 남습니다.')) return;
+  resetDb();
+  tx(() => { logEvent('PROD', 'DB 초기화 — 스키마 + 시드'); return {}; });
+  saveDb();
+  ui.lastExplain = { action: 'reset', ctx: {}, sql: [] };
+  ui.prevStock = null;
+  ui.sqlOut = null;
+  initScreen();   // DB 툴로 기준정보를 바꿨을 수도 있으니 기준정보 화면도 다시
+  resetInputs();
+  clearErrors();
+  render();
+  renderSqlResult();
+}
+
+function dispatch(key, input = {}) {
+  if (key === 'reset') return doReset();
+  const action = ACTIONS[key];
+  if (!action) return undefined;
+  const flow = qFlow();
+  if (!action.can(flow, input)) {
+    showError(action.step, '지금은 이 단계를 실행할 수 없습니다. 위 단계부터 순서대로 진행하세요');
+    return undefined;
+  }
+  const ctx = tx(() => action.run(input, flow));
+  if (ctx && ctx.error) {
+    showError(action.step, ctx.error);
+    return undefined;
+  }
+  clearErrors();
+  ui.lastExplain = { action: key, ctx, sql: lastTxSql };
+  saveDb();
+  render();
+  return ctx;
+}
+
+/**
+ * 화면에서 IF 실행 (버튼). 스케줄러(M4)도 같은 runIf를 부른다.
+ * 엔진은 DOM을 모르므로 저장·다시 그리기는 여기서 한다.
+ */
+async function runIfFromUi(ifId, trigger = 'BTN') {
+  const pending = runIf(ifId, trigger);   // 첫 await 전에 잠금이 걸린다
+  render();                               // '실행중…' 표시
+  let r;
+  try {
+    r = await pending;
+  } catch (e) {
+    // DB 툴로 IF 메타를 지우는 등 엔진이 예외를 던져도 앱은 멈추지 않는다 (Design Ref: §6, Check 갭 #4)
+    render();   // '실행중…'으로 멈춘 버튼을 풀기 위해 먼저 다시 그리고, 안내는 그 위에 띄운다
+    showFatal(`IF ${ifId} 실행 중 오류 — ${e.message}. DB 툴에서 고치거나 ⟲ DB 초기화를 누르세요`);
+    return { ifId, result: 'E', rowCnt: 0, message: e.message, trace: [] };
+  }
+  saveDb();
+  // 스케줄러 실행은 해설 패널을 덮어쓰지 않는다 (사용자가 보던 버튼 해설 유지). 결과는 IF 모니터·로그에 남는다
+  if (r.result !== 'L' && trigger === 'BTN') ui.lastExplain = { action: 'ifRun', ctx: r, sql: r.trace };
+  render();
+  // 스케줄러 실행에서 이력 기록까지 실패하면 어디에도 안 남으므로 상단 배너로 알린다 (Check 4차 G4)
+  if (trigger === 'SCHED' && String(r.message || '').includes(HIST_FAIL_TAG)) {
+    showBanner('noticeBox', `스케줄러 ${ifId}: ${r.message}`);
+  }
+  return r;
+}
+
+/* ----- 스케줄러 — Design Ref: §4.4. 버튼과 같은 runIfFromUi를 'SCHED'로 부른다 ----- */
+async function schedTick() {
+  if (sched.ticking) return;   // 이전 틱이 아직 돌고 있으면 이번 틱은 건너뜀
+  sched.ticking = true;
+  sched.nextAt = Date.now() + SCHED_INTERVAL_MS;
+  renderSchedInfo(schedView());
+  try {
+    for (const id of qSchedIfIds()) {
+      if (!sched.on) break;
+      await runIfFromUi(id, 'SCHED');
+    }
+  } catch (e) {
+    // setInterval은 Promise를 받지 않으므로 여기서 잡지 않으면 매 틱 '처리 안 된 거부'가 된다 (Check 3차 G1)
+    showFatal(`스케줄러 실행 중 오류 — ${e.message}. DB 툴에서 고치거나 ⟲ DB 초기화를 누르세요`);
+  } finally {
+    sched.ticking = false;
+    renderSchedInfo(schedView());
+  }
+}
+
+function setScheduler(on) {
+  clearInterval(sched.timerId);
+  clearInterval(sched.uiTimerId);
+  sched.on = on;
+  sched.nextAt = on ? Date.now() + SCHED_INTERVAL_MS : null;
+  if (on) {
+    sched.timerId = setInterval(schedTick, SCHED_INTERVAL_MS);
+    sched.uiTimerId = setInterval(() => renderSchedInfo(schedView()), SCHED_UI_TICK_MS);
+  }
+  renderSchedInfo(schedView());
+}
+
+/* ----- DB 툴 — Design Ref: §5.6. dispatch 밖에서 DB를 쓰므로 saveDb + render를 직접 한다 ----- */
+function runSqlFromUi() {
+  const text = $('#sqlInput').value.trim();
+  if (!text) return;
+  // 주석을 걷어낸 뒤 검사한다. '-- 메모\nBEGIN;'처럼 주석 뒤에 숨은 제어문도 막기 위해 (Check 갭 #2)
+  // 문자열·인용 식별자·주석을 '왼쪽부터 한 번에' 걷어낸다 (SQLite 토크나이저와 같은 순서).
+  // 두 번에 나눠 걷으면 /* ' */ 처럼 서로 겹친 경우를 잘못 자른다 (Check 5차 G1). 그래도 뚫리면 closeStrayTx가 막는다
+  const code = text.replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"|\[[^\]]*\]|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g, ' ');
+  if (TX_CONTROL.test(code)) {
+    ui.sqlOut = { error: 'DB 툴은 자동 커밋입니다. BEGIN / COMMIT / ROLLBACK / SAVEPOINT는 쓸 수 없습니다', results: [], changed: 0 };
+    renderSqlResult();
+    return;
+  }
+  ui.sqlOut = execSqlTool(text);
+  saveDb();   // M2 검증에서 확인한 함정: 여기서 저장하지 않으면 새로고침 때 사라진다
+  render();
+  renderSqlResult();
+}
+
+function downloadDb() {
+  const d = new Date();
+  const hhmm = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+  const url = URL.createObjectURL(new Blob([exportDbBytes()], { type: 'application/vnd.sqlite3' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mes-plus2-${yymmdd(d)}-${hhmm}.sqlite`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function collectInput(key, btn) {
+  if (key === 'sapCreateOrder') return { qty: $('#inSapQty').value };
+  if (key === 'confirmWo') return { orderNo: $('#selOrder').value };
+  if (key === 'assignWorker') {
+    const assign = {};
+    document.querySelectorAll('[data-assign-op]').forEach((s) => { assign[s.dataset.assignOp] = s.value; });
+    return { assign };
+  }
+  if (key === 'startProd') return { pbt: $('#inPbt').value, downtime: $('#inDown').value, pri: $('#inPri').value };
+  if (key === 'inspectFinal') return { fail: $('#inFail').value };
+  if (key === 'completeOp') {
+    const opIdx = Number(btn.dataset.op);
+    const row = document.querySelector(`[data-op-row="${opIdx}"]`);
+    return {
+      opIdx,
+      good: row.querySelector('[data-field="good"]').value,
+      defect: row.querySelector('[data-field="defect"]').value,
+    };
+  }
+  return {};
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#themeBtn').textContent = theme === 'dark' ? '☀️ 라이트' : '🌙 다크';
+}
+function loadTheme() {
+  try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) { return 'dark'; }
+}
+function saveTheme(theme) {
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* 메모리 모드: 테마 저장 생략 */ }
+}
+
+/**
+ * 이벤트 경계: 핸들러에서 어떤 예외가 나도 콘솔 에러로 새지 않고 상단 안내가 뜬다 (Check 5차 G3, Plan SC-8).
+ * DB 툴로 무엇을 지웠든 앱은 멈추지 않고, [DB 초기화]로 돌아올 수 있다.
+ */
+const guard = (fn) => (...args) => {
+  try {
+    return fn(...args);
+  } catch (e) {
+    showFatal(`처리 중 오류 — ${e.message}. DB 툴에서 고치거나 ⟲ DB 초기화를 누르세요`);
+    return undefined;
+  }
+};
+
+function bindEvents() {
+  const on = (target, type, fn) => target.addEventListener(type, guard(fn));
+  on(document, 'click', (e) => {
+    const ifBtn = e.target.closest('[data-if-run]');
+    if (ifBtn && !ifBtn.disabled) { runIfFromUi(ifBtn.dataset.ifRun, 'BTN'); return; }
+    const tab = e.target.closest('[data-hist]');
+    if (tab) { ui.histTab = tab.dataset.hist; render(); return; }
+    const btn = e.target.closest('[data-action]');
+    if (!btn || btn.disabled) return;
+    const key = btn.dataset.action;
+    dispatch(key, collectInput(key, btn));
+  });
+  on($('#isFailToggle'), 'change', (e) => {
+    setMockIsFail(e.target.checked);
+    render();
+  });
+  on($('#schedBtn'), 'click', () => setScheduler(!sched.on));
+  on($('#sqlExamples'), 'click', (e) => {
+    const b = e.target.closest('[data-sql-ex]');
+    if (!b) return;
+    $('#sqlInput').value = SQL_EXAMPLES.find((x) => x.key === b.dataset.sqlEx).sql;
+    $('#sqlInput').focus();
+  });
+  on($('#sqlRun'), 'click', runSqlFromUi);
+  on($('#sqlInput'), 'keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runSqlFromUi(); }
+  });
+  on($('#dbDownload'), 'click', downloadDb);
+  // 불량 입력 시 양품 자동 보정 (양품 = 투입 − 불량)
+  on($('#opRows'), 'input', (e) => {
+    if (e.target.dataset.field !== 'defect') return;
+    const row = e.target.closest('[data-op-row]');
+    const inQty = toInt(row.dataset.inqty);
+    const defect = toInt(e.target.value);
+    if (Number.isNaN(inQty) || Number.isNaN(defect) || defect < 0 || defect > inQty) return;
+    row.querySelector('[data-field="good"]').value = inQty - defect;
+  });
+  on($('#inFail'), 'input', updatePassPreview);
+  on($('#themeBtn'), 'click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    saveTheme(next);
+  });
+}
+
+/* ===== 부팅 — sql.js 로드(비동기)가 끝나야 화면을 그린다. Design Ref: §6 ===== */
+function showBootError(msg) {
+  document.body.insertAdjacentHTML('afterbegin',
+    `<div class="boot-err" role="alert">⚠ ${esc(msg)}<br>인터넷 연결을 확인한 뒤 새로고침하세요. (sql.js를 CDN에서 불러옵니다)</div>`);
+}
+
+async function boot() {
+  applyTheme(loadTheme());
+  try {
+    await initDb();
+  } catch (e) {
+    showBootError(`DB를 준비하지 못했습니다 — ${e.message}`);
+    return;
+  }
+  if (dbRestoreFailed) {
+    tx(() => { logEvent('PROD', '저장된 DB를 열 수 없어 새 DB로 시작했습니다'); return {}; });
+    saveDb();
+    // Design Ref: §6 — 상단 경고 1회 (render가 지우지 않는 별도 배너)
+    showBanner('noticeBox', '저장된 DB를 열 수 없어 새 DB로 시작했습니다. 이전 데이터는 복구하지 못했습니다');
+  }
+  bindEvents();          // 먼저 묶어야 화면이 깨져도 [DB 초기화]가 동작한다
+  renderSqlExamples();
+  try {
+    initScreen();
+  } catch (e) {
+    showFatal(`기준정보를 읽지 못했습니다 — ${e.message}. ⟲ DB 초기화를 누르세요`);
+    return;
+  }
+  render();
+}
+
+/** 기준정보로 그리는 고정 영역 (부팅·DB 초기화 때) */
+function initScreen() {
+  ui.master = qMaster();
+  renderMasterTables();
+  renderStepBadges();
+  renderAssignSelects();
+  renderOpRowsSkeleton();
+}
+
+boot();
+</script>
+<script>
+/* TERM DROP 실습장 연결 코드 (sync-lab이 붙임) */
+(() => {
+  const HIGHLIGHT_MS = 2000;
+  const go = () => {
+    const step = location.hash.slice(1);
+    if (!/^S[0-7]$/.test(step)) return;
+    const card = document.querySelector('.step[data-step="' + step + '"]');
+    if (!card) return;
+    card.scrollIntoView({ block: "center", behavior: "smooth" });
+    card.style.outline = "4px solid #f59e0b";
+    card.style.outlineOffset = "4px";
+    setTimeout(() => { card.style.outline = ""; card.style.outlineOffset = ""; }, HIGHLIGHT_MS);
+  };
+  window.addEventListener("hashchange", go);
+  window.addEventListener("load", go);
+})();
+</script>
+</body>
+</html>
+<!--
+========================================================================
+ 🎤 3분 핵심 요약 — 이 화면을 눌러보며 다른 사람에게 설명할 때
+========================================================================
+ [0:00] MES = SAP 계획을 받아(수신) → 현장에서 돌리고(실행 기록) → 결과를 올려보내는(송신) 시스템.
+ [0:20] S0 가짜 SAP에서 오더 생성 → S2 수신(IF_PROD_ORDER) → 확정(WORK_ORDER). AUFNR이 끝까지 붙어 다님.
+ [0:50] 불출(MAT_ISSUE, 창고→라인, FIFO) · 설비점검(EQUIP_CHECK) · 작업자 배치(WORKER_ASSIGN)
+        → 착수(PROD_LOT + LOT_INPUT: 생산 Lot ↔ 자재 Lot M:N). 추적의 시작.
+ [1:30] 공정 실적(OPER_RESULT ×3, 양품만 다음 공정) → 최종검사(INSPECTION, 합격만 입고).
+ [2:20] 생산입고(FG_RECEIPT + FG 재고). KPI는 저장하지 않고 V_WO_KPI_BASE 뷰로 계산.
+ [마무리] "한 바퀴 = DB 행의 사슬. SQL 한 문장으로 자재 Lot부터 완제품까지 따라갈 수 있다."
+========================================================================
+-->

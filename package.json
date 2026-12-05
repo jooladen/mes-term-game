@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
-    "validate:content": "tsx scripts/validate-content.ts"
+    "validate:content": "tsx scripts/validate-content.ts",
+    "sync:lab": "tsx scripts/sync-lab.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

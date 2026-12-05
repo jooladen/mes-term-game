@@ -26,6 +26,8 @@ export type Pack = {
   /** 타이틀 선반에 표시할 팩 아이콘 */
   icon?: string | undefined;
   brand?: Brand | undefined;
+  /** 실습장(시뮬레이터) 주소 — 있으면 카드 이름 대조 + 버튼 카드 링크 */
+  lab?: string | undefined;
   categories: Category[];
   stages: StageInfo[];
 };

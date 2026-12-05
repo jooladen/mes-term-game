@@ -3,6 +3,7 @@
   "title": "개발자 필수",
   "version": "0.1.0",
   "icon": "💻",
+  "lab": "lab/index.html",
   "brand": {
     "title": "TERM DROP",
     "subtitle": "개발자 필수 — 버튼·테이블·ERP 연계",

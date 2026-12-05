@@ -32,20 +32,20 @@ export type OverlayContext = {
 };
 
 /** 지금 쓰는 카드 묶음 — 지도 화면(도감)이나 지도의 칸·사건이면 지도 팩, 연습장이면 고른 팩 */
-export function activeCards(context: OverlayContext): { cards: ReadonlyMap<string, Card>; categories: readonly Category[] } {
-  if (context.mapMode && (context.phase === "map" || context.round.kind !== "stage")) {
-    return { cards: context.mapMode.cards, categories: context.mapMode.loaded.pack.categories };
-  }
-  return { cards: context.session.content.cards, categories: context.session.content.pack.categories };
+export function activeCards(context: OverlayContext): { cards: ReadonlyMap<string, Card>; categories: readonly Category[]; lab: string | undefined } {
+  const pack = context.mapMode && (context.phase === "map" || context.round.kind !== "stage") ? context.mapMode.loaded.pack : context.session.content.pack;
+  const cards = context.mapMode && pack === context.mapMode.loaded.pack ? context.mapMode.cards : context.session.content.cards;
+  return { cards, categories: pack.categories, lab: pack.lab };
 }
 
 /** 오버레이 화면들이 쓰는 데이터와 동작을 한곳에서 묶는다 (app.ts 300줄 기준으로 분리) */
 export function overlayDeps(context: OverlayContext, actions: AppActions): OverlayDeps {
   const { session, mapMode } = context;
-  const { cards, categories } = activeCards(context);
+  const { cards, categories, lab } = activeCards(context);
   return {
     cards,
     categories,
+    lab,
     summary: context.summary,
     endTitleLabel: context.round.kind === "stage" ? t("end.title") : t("map.toMap"),
     title: session.titleInfo(),

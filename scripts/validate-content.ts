@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { authoredForStage } from "../src/core/authored";
+import { checkLabNames, parseLabSchema } from "../src/content-loader/lab-schema";
 import { loadPack, termsForStage } from "../src/content-loader/load-pack";
 import { checkRelationFeasibility } from "../src/core/question-factory";
 
@@ -67,9 +68,25 @@ function validatePack(packId: string): number {
     const map = loaded.map;
     console.log(`✓ [${packId}] 공장 지도: 칸 ${map.nodes.length}개, 바퀴 ${map.laps.length}개 + 사건 ${map.incidents.length}건`);
   }
+  failures += checkLab(packId, loaded.pack.lab, [termsText, questionsText, mapText].join("\n"));
 
   reportFontRange(packId, texts.join(""));
   return failures;
+}
+
+/** 실습장 대조 — 카드의 테이블·칼럼 이름이 시뮬레이터 사본에 있는지 (Design simulator-link 2장) → 실패 건수 */
+function checkLab(packId: string, lab: string | undefined, text: string): number {
+  if (!lab) return 0;
+  const path = resolve("public", lab);
+  if (!existsSync(path)) {
+    console.error(`✗ [${packId}] 실습장 사본 없음: ${path} — pnpm sync:lab`);
+    return 1;
+  }
+  const result = checkLabNames(text, parseLabSchema(readFileSync(path, "utf8")));
+  const ok = result.errors.length === 0;
+  console.log(`${ok ? "✓" : "✗"} [${packId}] 실습장 대조: 테이블.칼럼 ${result.dotted}개 · 이름 ${result.names}개, 없는 이름 ${result.errors.length}건`);
+  result.errors.forEach((message) => console.error(`  ${message}`));
+  return result.errors.length;
 }
 
 function reportFontRange(label: string, text: string): void {

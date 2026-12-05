@@ -17,6 +17,8 @@ export const packSchema = z.object({
   version: nonEmpty,
   icon: nonEmpty.optional(),
   brand: brandSchema.optional(),
+  /** 실습장(시뮬레이터) 주소 — public/ 기준 (Design simulator-link 1장) */
+  lab: nonEmpty.optional(),
   categories: z.array(categorySchema),
   stages: z.array(z.object({ stage: z.number().int().positive(), title: nonEmpty })).min(1),
 });

@@ -1,3 +1,4 @@
+import { labStepUrl } from "../core/lab-link";
 import type { ButtonCard } from "../core/types";
 import { button, cardRow, el, hintNote, panel } from "./dom";
 import { t } from "./i18n";
@@ -31,8 +32,18 @@ function chainLine(node: ButtonCard): HTMLElement {
   ]);
 }
 
-/** 버튼 카드 — 다섯 줄(손에 쥐는 것 · 필요한 것 ← 누가 · 다음 · 조건 · 근거) */
-export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = ""): HTMLElement {
+/** 실습장 링크 — 시뮬레이터의 그 단계로 (새 탭, Design simulator-link 4장) */
+function labLink(url: string | null, label: string): HTMLElement[] {
+  if (!url) return [];
+  const link = el("a", "mt-3 block rounded-lg bg-emerald-100 px-3 py-2 text-center text-sm font-bold text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-200", t("card.lab", { step: label.split(" ")[0] ?? "" }));
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener";
+  return [link];
+}
+
+/** 버튼 카드 — 다섯 줄(손에 쥐는 것 · 필요한 것 ← 누가 · 다음 · 조건 · 근거) + 실습장 링크 */
+export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "", lab?: string): HTMLElement {
   const marks = [
     ...(node.system ? [systemChip(node.system)] : []),
     ...(node.toErp ? [el("span", "text-lg text-amber-400", "★")] : []),
@@ -54,6 +65,7 @@ export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "
       ...(node.flow ? [flowRowFor(node)] : []),
       cardRow("card.source", node.source),
     ]),
+    ...labLink(labStepUrl(lab, node.label), node.label),
     button(t("card.close"), onClose),
   ]);
 }

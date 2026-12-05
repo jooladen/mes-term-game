@@ -27,6 +27,7 @@
   "card.next": "다음에 받는 것",
   "card.can": "열리는 조건",
   "card.caution": "⚠ 헷갈림 주의:",
+  "card.lab": "🧪 실습장에서 {step} 직접 눌러 보기 ↗",
   "end.stars": "받은 별 {stars} (더 좋을 때만 바뀝니다)",
   "end.incidentSolved": "✅ 사건 해결!",
   "end.incidentOpen": "🚨 사건 미해결 — 다시 도전하세요",

@@ -43,6 +43,8 @@ export type OverlayDeps = TitleHandlers &
   EndHandlers & {
     cards: ReadonlyMap<string, Card>;
     categories: readonly Category[];
+    /** 지금 카드 묶음 팩의 실습장 주소 (없으면 링크 없음) */
+    lab?: string | undefined;
     summary: EndSummary | null;
     endTitleLabel: string;
     title: TitleInfo;
@@ -61,7 +63,7 @@ export type OverlayDeps = TitleHandlers &
 function cardView(card: Card | undefined, deps: OverlayDeps, onClose: () => void, note: string): HTMLElement | null {
   if (!card) return null;
   if (card.kind === "term") return cardScreen(card.term, deps.categories, onClose, note);
-  if (card.kind === "button") return buttonCardScreen(card.node, onClose, note);
+  if (card.kind === "button") return buttonCardScreen(card.node, onClose, note, deps.lab);
   return questionCardScreen(card.question, onClose, note);
 }
 
