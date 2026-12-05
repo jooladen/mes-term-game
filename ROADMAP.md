@@ -82,7 +82,7 @@
 - [x] HANDOFF → `docs/HANDOFF.md`
 - [x] Plan → `docs/01-plan/features/factory-map.plan.md`
 - [x] Design → `docs/02-design/features/factory-map.design.md`
-- [ ] 준 Plan·Design 확인
+- [x] 준 Plan·Design 확인 ("좋아")
 - [ ] 버튼 카드 초안 10개 (mes-plus2 14버튼 해부 기준) → 준 확정
 - [ ] 구현 → 브라우저 확인 → 분석 100%
 

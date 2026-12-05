@@ -1,6 +1,6 @@
 # factory-map Design Document (v0.5)
 
-> **Plan**: `docs/01-plan/features/factory-map.plan.md` · **Date**: 2026-12-05 · **Status**: Draft
+> **Plan**: `docs/01-plan/features/factory-map.plan.md` · **Date**: 2026-12-05 · **Status**: Approved (준 "좋아", 2026-12-05)
 
 ## 0. WHY / WHAT
 - **WHY**: 사슬(손에 쥐는 것 → 필요한 것 → 누가 → 다음 독자)을 반복해 회의 수준 이해를 만든다. 첫 화면에서 "다 해봐야겠다"가 나와야 한다.

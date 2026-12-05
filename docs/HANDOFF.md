@@ -41,9 +41,11 @@
 
 **왜**: v0.4까지 판이 따로 놀고 첫 화면이 복잡해 "도망가고 싶다"(준, 2026-12-05).
 **무엇**: 판 목록 → **공장 지도 1장**. 칸 하나 = 버튼 하나 = 약 1분. 필수1·2·3 = 1·2·3바퀴. 재미 3개(오더 토큰, 사건 파일, 용어 도감).
-- Plan: `docs/01-plan/features/factory-map.plan.md`
-- Design: `docs/02-design/features/factory-map.design.md`
-- 진행 순서: Design 8장
+- Plan: `docs/01-plan/features/factory-map.plan.md` — **준 승인 완료**
+- Design: `docs/02-design/features/factory-map.design.md` — **준 승인 완료**
+- 승인된 결정: 칸은 모두 클릭 가능, 2·3바퀴는 앞 바퀴를 다 밝히면 나타남 ("새 버튼 3개가 공장에 들어왔습니다!")
+- **바로 시작할 일**: Design 8장 1번 — 버튼 카드 초안 10개(`content/packs/dev-core/map.json`)를 mes-plus2 `docs/learning/07-fourteen-buttons-dissected.md` 원문을 **직접 읽고** 작성 → 준에게 표로 보여 확정받기 → 2번부터 구현
+- 브라우저 확인은 필수 (claude-in-chrome 연결 여부 먼저 확인)
 
 ## 3. 미결 사항 (준 확인 필요)
 
