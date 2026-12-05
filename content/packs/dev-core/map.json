@@ -78,6 +78,16 @@
         "s0-create",
         "rule-aufnr",
         "s0-not-so"
+      ],
+      "meeting": [
+        {
+          "who": "생산계획",
+          "line": "SAP에 생산오더 땄어요. AUFNR 공유드릴게요."
+        },
+        {
+          "who": "나",
+          "line": "오더가 생겼으니 MES에서 수신만 돌리면 되겠네요. 아직 DELIVERED_YN은 N이죠?"
+        }
       ]
     },
     {
@@ -104,6 +114,16 @@
       "questionIds": [
         "s1-no-button",
         "s1-master-tables"
+      ],
+      "meeting": [
+        {
+          "who": "팀장",
+          "line": "신규 품목 BOM이 MES에 안 보인대요."
+        },
+        {
+          "who": "나",
+          "line": "기준정보는 MES 배치가 IS에서 가져오니까, 오늘 배치가 돌았는지부터 볼게요."
+        }
       ]
     },
     {
@@ -129,6 +149,16 @@
       "questionIds": [
         "s2-receive",
         "fail-receive"
+      ],
+      "meeting": [
+        {
+          "who": "현장",
+          "line": "오더가 MES에 안 들어왔어요!"
+        },
+        {
+          "who": "나",
+          "line": "수신을 돌리고 IF_PROD_ORDER에 N으로 쌓였는지 볼게요. 없으면 IS 쪽에 재전송 요청이요."
+        }
       ]
     },
     {
@@ -149,6 +179,16 @@
       "questionIds": [
         "s2-confirm",
         "light-confirm"
+      ],
+      "meeting": [
+        {
+          "who": "반장",
+          "line": "작업지시 언제 내려와요?"
+        },
+        {
+          "who": "나",
+          "line": "확정을 누르면 WORK_ORDER가 RELEASED로 생겨요. 그때부터 불출·점검·배치가 됩니다."
+        }
       ]
     },
     {
@@ -183,6 +223,16 @@
         "mat-issue-button",
         "rule-flag-born",
         "bundle-issue"
+      ],
+      "meeting": [
+        {
+          "who": "자재",
+          "line": "라인에 자재 올렸는데 SAP 재고가 그대로래요."
+        },
+        {
+          "who": "나",
+          "line": "불출은 MAT_ISSUE에 IF_FLAG N으로 쌓였다가 IF-MM-001로 송신돼요. E가 떴는지 IF 모니터부터 볼게요."
+        }
       ]
     },
     {
@@ -203,6 +253,16 @@
       "source": "mes-plus2 07-fourteen-buttons ⑥ S3 점검",
       "questionIds": [
         "s3-check"
+      ],
+      "meeting": [
+        {
+          "who": "설비",
+          "line": "점검 안 하면 착수가 안 돼요?"
+        },
+        {
+          "who": "나",
+          "line": "네, EQUIP_CHECK가 OK여야 착수 조건이 채워져요."
+        }
       ]
     },
     {
@@ -228,6 +288,16 @@
       "source": "mes-plus2 07-fourteen-buttons ⑦ S3 배치",
       "questionIds": [
         "s3-assign"
+      ],
+      "meeting": [
+        {
+          "who": "반장",
+          "line": "OP20에 사람을 안 넣었더니 배치가 실패했어요."
+        },
+        {
+          "who": "나",
+          "line": "공정마다 작업자가 다 있어야 해요. 빈 공정이 하나라도 있으면 배치 실패예요."
+        }
       ]
     },
     {
@@ -259,6 +329,16 @@
         "s4-start",
         "bundle-start-not",
         "light-start"
+      ],
+      "meeting": [
+        {
+          "who": "팀장",
+          "line": "착수 눌렀는데 KPI가 이상하대요."
+        },
+        {
+          "who": "나",
+          "line": "착수 때 넣은 PBT·비가동·PRI가 KPI 계산에 들어가요. 입력값부터 볼게요."
+        }
       ]
     },
     {
@@ -292,6 +372,16 @@
         "rule-flag-sent",
         "rule-flag-failed",
         "light-op-order"
+      ],
+      "meeting": [
+        {
+          "who": "현업",
+          "line": "MES엔 실적이 있는데 SAP엔 없어요."
+        },
+        {
+          "who": "나",
+          "line": "OPER_RESULT의 IF_FLAG를 볼게요. E면 IS가 500을 돌려준 거라 재전송하면 돼요."
+        }
       ]
     },
     {
@@ -317,6 +407,16 @@
       "questionIds": [
         "s6-inspect",
         "light-inspect"
+      ],
+      "meeting": [
+        {
+          "who": "품질",
+          "line": "불합격은 몇 개까지 넣을 수 있어요?"
+        },
+        {
+          "who": "나",
+          "line": "0부터 검사 수량까지요. 합격 수량이 그대로 입고로 넘어가요."
+        }
       ]
     },
     {
@@ -342,6 +442,16 @@
         "no-star",
         "bundle-receipt",
         "light-receipt"
+      ],
+      "meeting": [
+        {
+          "who": "팀장",
+          "line": "입고가 SAP에 두 번 들어갔대요!"
+        },
+        {
+          "who": "나",
+          "line": "FG_RECEIPT 송신 상태부터 볼게요. 송신 중(P)일 때 재전송하면 두 번 갈 수 있어요."
+        }
       ]
     }
   ],

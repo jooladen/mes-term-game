@@ -163,7 +163,7 @@ export class GameApp {
     if (isStage) this.session.recordResult(summary.score, summary.grade);
     else {
       this.celebrate = this.mapMode?.record(this.round, summary.accuracyPercent / PERCENT, summary.cleared) ?? false;
-      Object.assign(summary, { newBest: false, note: this.mapMode?.resultNote(this.round, summary.accuracyPercent / PERCENT, summary.cleared) });
+      Object.assign(summary, { newBest: false, note: this.mapMode?.resultNote(this.round, summary.accuracyPercent / PERCENT, summary.cleared), meeting: this.mapMode?.meetingFor(this.round, summary.cleared) });
     }
     summary.title = this.roundName();
     // 판 클리어는 이벤트로 꽃가루가 나오므로, 연습장 게임 오버 신기록일 때만 여기서 뿌린다

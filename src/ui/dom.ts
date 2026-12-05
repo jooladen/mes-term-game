@@ -1,5 +1,5 @@
 import type { Grade } from "../core/grade";
-import type { Category, Term } from "../core/types";
+import type { Category, MeetingLine, Term } from "../core/types";
 import { labelWithIcon } from "./branding";
 import { t, type MessageKey } from "./i18n";
 
@@ -126,6 +126,8 @@ export type EndSummary = {
   note?: string;
   /** 판 이름 — 클리어 제목 "S3 불출 클리어!" (Design round-feedback 3장) */
   title?: string;
+  /** 지도 칸을 깼을 때 회의 한 장면 (Design meeting-scene 2장) */
+  meeting?: MeetingLine[] | undefined;
 };
 
 export type EndHandlers = {
@@ -146,6 +148,20 @@ function gradeStamp(grade: Grade): HTMLElement {
 }
 
 /** titleLabel — 연습장이면 "다른 판 고르기", 지도의 칸이면 "공장 지도로" */
+/** 💬 회의 한 장면 — 말풍선 줄. "나"(Me)는 오른쪽 파란 말풍선 (Design meeting-scene 2장) */
+function meetingScene(lines: readonly MeetingLine[]): HTMLElement {
+  const bubbles = lines.map(({ who, line }, index) => {
+    const mine = index === lines.length - 1;
+    return el("div", `flex flex-col ${mine ? "items-end" : "items-start"}`, "", [
+      el("span", "text-[11px] font-bold text-slate-500 dark:text-slate-400", who),
+      el("p", `max-w-[90%] rounded-2xl px-3 py-1.5 text-sm leading-snug ${mine ? "bg-sky-600 text-white" : "bg-slate-200 dark:bg-slate-700"}`, line),
+    ]);
+  });
+  const scene = el("div", "mt-3 break-keep rounded-xl border border-slate-200 p-3 dark:border-slate-700", "", [el("p", "mb-2 text-sm font-extrabold", t("end.meeting")), el("div", "flex flex-col gap-2", "", bubbles)]);
+  scene.dataset.meeting = "true";
+  return scene;
+}
+
 export function endScreen(summary: EndSummary, handlers: EndHandlers, titleLabel = t("end.title")): HTMLElement {
   const wrongList =
     summary.wrongCards.length === 0
@@ -161,6 +177,7 @@ export function endScreen(summary: EndSummary, handlers: EndHandlers, titleLabel
       ? el("p", "font-bold text-amber-500 dark:text-amber-300", summary.note)
       : el("p", "text-slate-600 dark:text-slate-400", `${t("end.best", { best: summary.best })}${summary.newBest ? ` · ${t("end.newBest")}` : ""}`),
     el("p", "text-slate-600 dark:text-slate-400", t("end.maxCombo", { maxCombo: summary.maxCombo })),
+    ...(summary.meeting ? [meetingScene(summary.meeting)] : []),
     el("h3", "mt-4 mb-2 font-semibold", t("end.wrongTitle")),
     ...wrongList,
     button(t("end.retry"), handlers.onRetry),

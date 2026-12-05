@@ -135,6 +135,7 @@
   "end.best": "최고 {best}",
   "end.newBest": "신기록!",
   "end.maxCombo": "최대 연속 {maxCombo}",
+  "end.meeting": "💬 회의 한 장면 — 이제 이 말이 들립니다",
   "end.wrongTitle": "틀린 용어 — 눌러서 카드 보기",
   "end.noWrong": "틀린 용어 없음",
   "end.retry": "다시 하기 (Enter)",

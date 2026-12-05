@@ -79,6 +79,16 @@
         "s0-create",
         "rule-aufnr",
         "s0-not-so"
+      ],
+      "meeting": [
+        {
+          "who": "Planner",
+          "line": "Created the production order in SAP — sharing the AUFNR."
+        },
+        {
+          "who": "Me",
+          "line": "Then MES just needs to receive it. DELIVERED_YN is still N, right?"
+        }
       ]
     },
     {
@@ -105,6 +115,16 @@
       "questionIds": [
         "s1-no-button",
         "s1-master-tables"
+      ],
+      "meeting": [
+        {
+          "who": "Team lead",
+          "line": "The new item's BOM isn't showing in MES."
+        },
+        {
+          "who": "Me",
+          "line": "Master data comes in by the MES batch from IS — I'll check whether today's batch ran."
+        }
       ]
     },
     {
@@ -130,6 +150,16 @@
       "questionIds": [
         "s2-receive",
         "fail-receive"
+      ],
+      "meeting": [
+        {
+          "who": "Shop floor",
+          "line": "The order never showed up in MES!"
+        },
+        {
+          "who": "Me",
+          "line": "I'll run Receive and check IF_PROD_ORDER for an N row. If it's not there, we ask IS to resend."
+        }
       ]
     },
     {
@@ -150,6 +180,16 @@
       "questionIds": [
         "s2-confirm",
         "light-confirm"
+      ],
+      "meeting": [
+        {
+          "who": "Supervisor",
+          "line": "When does the work order come down?"
+        },
+        {
+          "who": "Me",
+          "line": "Hit Release and WORK_ORDER becomes RELEASED — then issue, check and assign open up."
+        }
       ]
     },
     {
@@ -184,6 +224,16 @@
         "mat-issue-button",
         "rule-flag-born",
         "bundle-issue"
+      ],
+      "meeting": [
+        {
+          "who": "Materials",
+          "line": "We moved material to the line, but SAP stock hasn't changed."
+        },
+        {
+          "who": "Me",
+          "line": "Issue sits in MAT_ISSUE with IF_FLAG N, then goes out as IF-MM-001. Let me check the IF monitor for an E."
+        }
       ]
     },
     {
@@ -204,6 +254,16 @@
       "source": "mes-plus2 07-fourteen-buttons ⑥ S3 Equip Check",
       "questionIds": [
         "s3-check"
+      ],
+      "meeting": [
+        {
+          "who": "Maintenance",
+          "line": "Can't we start without the check?"
+        },
+        {
+          "who": "Me",
+          "line": "Right — EQUIP_CHECK must be OK before Start is allowed."
+        }
       ]
     },
     {
@@ -229,6 +289,16 @@
       "source": "mes-plus2 07-fourteen-buttons ⑦ S3 Assign Workers",
       "questionIds": [
         "s3-assign"
+      ],
+      "meeting": [
+        {
+          "who": "Supervisor",
+          "line": "We left OP20 empty and the assignment failed."
+        },
+        {
+          "who": "Me",
+          "line": "Every operation needs a worker — one empty operation fails the whole assignment."
+        }
       ]
     },
     {
@@ -261,6 +331,16 @@
         "s4-start",
         "bundle-start-not",
         "light-start"
+      ],
+      "meeting": [
+        {
+          "who": "Team lead",
+          "line": "We hit Start, but the KPI looks off."
+        },
+        {
+          "who": "Me",
+          "line": "PBT, downtime and PRI entered at Start feed the KPI — I'll check those inputs first."
+        }
       ]
     },
     {
@@ -294,6 +374,16 @@
         "rule-flag-sent",
         "rule-flag-failed",
         "light-op-order"
+      ],
+      "meeting": [
+        {
+          "who": "Business",
+          "line": "The confirmation is in MES but not in SAP."
+        },
+        {
+          "who": "Me",
+          "line": "I'll check IF_FLAG in OPER_RESULT. E means IS returned 500 — we resend."
+        }
       ]
     },
     {
@@ -319,6 +409,16 @@
       "questionIds": [
         "s6-inspect",
         "light-inspect"
+      ],
+      "meeting": [
+        {
+          "who": "Quality",
+          "line": "How many rejects can I enter?"
+        },
+        {
+          "who": "Me",
+          "line": "From 0 up to the inspected quantity. The pass quantity carries over to Goods Receipt."
+        }
       ]
     },
     {
@@ -344,6 +444,16 @@
         "no-star",
         "bundle-receipt",
         "light-receipt"
+      ],
+      "meeting": [
+        {
+          "who": "Team lead",
+          "line": "Goods receipt posted twice in SAP!"
+        },
+        {
+          "who": "Me",
+          "line": "Let me check FG_RECEIPT's send status. Resending while it's P (sending) can post it twice."
+        }
       ]
     }
   ],

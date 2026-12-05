@@ -77,6 +77,8 @@ const buttonCardSchema = z.object({
   source: nonEmpty,
   caution: nonEmpty.optional(),
   questionIds: z.array(nonEmpty).default([]),
+  /** 칸을 깨면 결과 화면에 뜨는 짧은 회의 대화 (Design meeting-scene 1장) */
+  meeting: z.array(z.object({ who: nonEmpty, line: nonEmpty })).min(1).max(4).optional(),
 });
 
 export const mapSchema = z.object({

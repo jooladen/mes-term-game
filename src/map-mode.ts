@@ -2,7 +2,7 @@ import { buildAuthoredQuestion } from "./core/authored";
 import { labEntry } from "./core/lab-link";
 import { MAX_NODE_QUESTIONS, buildNodeQuestions } from "./core/node-questions";
 import { pickDistinct } from "./core/rng";
-import type { MapData, NodePromptTemplates, Question, Rng } from "./core/types";
+import type { MapData, MeetingLine, NodePromptTemplates, Question, Rng } from "./core/types";
 import type { LoadedPack } from "./content-loader/load-pack";
 import {
   collect,
@@ -71,6 +71,12 @@ export class MapMode {
     if (spec.kind === "incident") return t(cleared ? "end.incidentSolved" : "end.incidentOpen");
     if (spec.kind === "review") return t("end.review", { passed: this.review.lastResult?.passed ?? 0, failed: this.review.lastResult?.failed ?? 0 });
     return t("end.stars", { stars: starText(starsFor(accuracy, cleared)) });
+  }
+
+  /** 회의 한 장면 — 지도 칸을 깼을 때만 (Design meeting-scene 2장) */
+  meetingFor(spec: RoundSpec, cleared: boolean): MeetingLine[] | undefined {
+    if (spec.kind !== "node" || !cleared) return undefined;
+    return this.map.nodes.find((node) => node.id === spec.id)?.meeting;
   }
 
   /**

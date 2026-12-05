@@ -101,6 +101,9 @@ export type NodePromptTemplates = Record<"holds" | "needs" | "giver" | "next", s
 /** 필요한 것 하나와 그걸 만들어 주는 쪽 (giver: 표준 이름 또는 "앞 버튼: …") */
 export type NeedItem = { item: string; giver: string; note?: string | undefined };
 
+/** 회의 한 장면의 한 줄 — 누가 + 말 (Design meeting-scene 1장) */
+export type MeetingLine = { who: string; line: string };
+
 /** 공장 지도의 칸 = 버튼 하나 = 다섯 줄 카드 (Design factory-map 2장) */
 export type ButtonCard = SystemMarks & {
   id: string;
@@ -119,6 +122,8 @@ export type ButtonCard = SystemMarks & {
   caution?: string | undefined;
   /** 이 칸에서 함께 나오는 직접 쓴 문제 id */
   questionIds: string[];
+  /** 칸을 깨면 뜨는 회의 한 장면 */
+  meeting?: MeetingLine[] | undefined;
 };
 
 /** 사건 파일 (3바퀴) — 증상 하나, 깜빡이는 칸 하나, 원인을 맞히는 문제들 */
