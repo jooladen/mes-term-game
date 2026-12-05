@@ -48,6 +48,7 @@
   "map.hint": "1 button = 5–6 questions · Stuck? Tap the block",
   "map.anyOrder": "Any order",
   "map.base": "Master data",
+  "map.masterFlow": "🏢 ERP → 🔗 IS batch →",
   "map.legend": "How to read the map",
   "map.lab": "Lab — press the buttons on a real MES screen (new tab · Korean UI)",
   "legend.title": "🗺️ How to read the map",

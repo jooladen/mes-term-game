@@ -48,6 +48,7 @@
   "map.hint": "칸 하나 = 문제 5~6개 한 판 · 모르면 블록을 눌러 카드 보기",
   "map.anyOrder": "순서 없음",
   "map.base": "기준정보",
+  "map.masterFlow": "🏢 ERP → 🔗 IS 배치 →",
   "map.legend": "지도 보는 법",
   "map.lab": "실습장 — 실제 MES 화면에서 버튼을 직접 눌러 보기 (새 탭)",
   "legend.title": "🗺️ 지도 보는 법",

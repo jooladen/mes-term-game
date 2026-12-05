@@ -152,7 +152,10 @@ function isGate(arrow: "▶" | "◀"): HTMLElement {
 /** 시스템 이름표 글 — 시스템 이름이라 한·영 같다 (Design system-zones 2장) */
 const MES_LABEL = "🏭 MES";
 
-/** 위 줄: 왼쪽 "바탕" 칸(기준정보 — 사슬 밖), 오른쪽 "🏭 MES" 이름표(구역 밖 칸은 모두 MES) */
+/**
+ * 위 줄: 왼쪽 "🏢 ERP → 🔗 IS 배치 →" 흐름 글, 오른쪽 "🏭 MES" 이름표 아래 기준정보 칸 (Design master-data-source 3-2).
+ * 기준정보는 MES 소속 — ERP 구역(S0) 위가 아니라 MES 쪽에 두고, ERP에서 IS 거쳐 들어오는 길을 글로 보인다
+ */
 function baseRow(view: MapView, handlers: MapHandlers): HTMLElement {
   const tiles = view.base.map((item) => {
     const card = nodeCard(item, item.node.id === view.targetId, handlers);
@@ -160,11 +163,13 @@ function baseRow(view: MapView, handlers: MapHandlers): HTMLElement {
     return card;
   });
   const hasMes = view.nodes.some((item) => item.node.system === "MES");
-  const mes = el("span", "pb-1 text-xs font-black text-sky-600 dark:text-sky-300", MES_LABEL);
+  const mes = el("span", "text-xs font-black text-sky-600 dark:text-sky-300", MES_LABEL);
   mes.dataset.mes = "true";
-  return el("div", "mt-3 flex items-end justify-between gap-2", "", [
-    el("div", "flex items-end gap-2", "", [el("span", "pb-1 text-[11px] font-bold text-slate-500 dark:text-slate-400", t("map.base")), ...tiles]),
-    ...(hasMes ? [mes] : []),
+  const flow = el("span", "text-[11px] font-bold leading-snug text-slate-500 dark:text-slate-400", t("map.masterFlow"));
+  flow.dataset.masterFlow = "true";
+  return el("div", "mt-3 flex items-center justify-between gap-2", "", [
+    ...(tiles.length > 0 ? [flow] : [el("span")]),
+    el("div", "flex flex-col items-end gap-1", "", [...(hasMes ? [mes] : []), ...tiles]),
   ]);
 }
 
