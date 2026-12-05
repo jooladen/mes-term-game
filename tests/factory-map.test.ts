@@ -288,6 +288,8 @@ describe("지도 모드 (MapMode)", () => {
     mode.collect("팩에없는카드", "dev-core");
     mode.collectFrom({ kind: "stage" }, "mes-basic", "work-order");
     expect(mode.dexGroups()[2]?.items.find((item) => item.id === "work-order")?.collected).toBe(false);
+    // CP-01: 용어 카드 줄에는 "연습장 4판에서 모입니다" 안내
+    expect(mode.dexGroups()[2]?.noteKey).toBe("dex.termsNote");
     mode.collectFrom({ kind: "stage" }, "dev-core", "work-order");
     mode.collectFrom({ kind: "node", id: "btn-s0" }, "mes-basic", "s0-create");
     const groups = mode.dexGroups();

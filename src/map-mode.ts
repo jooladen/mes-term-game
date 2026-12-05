@@ -221,7 +221,8 @@ export class MapMode {
     return [
       { titleKey: "dex.buttons", items: this.map.nodes.map((node) => item(node.id)) },
       { titleKey: "dex.questions", items: this.loaded.questions.map((question) => item(question.id)) },
-      { titleKey: "dex.terms", items: this.loaded.terms.map((term) => item(term.id)) },
+      // 용어 카드는 지도 판에 나오지 않는다 — 연습장에서 모인다는 것을 알려 준다
+      { titleKey: "dex.terms", items: this.loaded.terms.map((term) => item(term.id)), noteKey: "dex.termsNote" },
     ];
   }
 

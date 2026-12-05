@@ -8,9 +8,25 @@ export type MessageKey = keyof typeof ko;
 const DICTIONARIES: Record<Language, Record<MessageKey, string>> = { ko, en };
 
 let active: Record<MessageKey, string> = ko;
+let touch = false;
+/** 버튼 문구 끝의 키보드 안내 — 터치 기기에서는 뺀다 (Design clarity-pass 3장) */
+const KEY_HINT = /\s*\((?:Esc|Enter|P)\)$/;
 
 export function setLanguage(language: Language): void {
   active = DICTIONARIES[language];
+}
+
+/** 손가락 기기면 키보드 안내 대신 터치 문구 */
+export function setTouch(isTouch: boolean): void {
+  touch = isTouch;
+}
+
+/** 터치일 때: "{key}Touch" 문구가 있으면 그것, 없으면 끝의 "(Esc)" 등을 뺀 문구 */
+function lookup(key: MessageKey): string {
+  if (!touch) return active[key];
+  const touchKey = `${key}Touch`;
+  if (touchKey in active) return active[touchKey as MessageKey];
+  return active[key].replace(KEY_HINT, "");
 }
 
 /** 저장된 언어 → 없으면 브라우저 언어(한국어면 ko, 그 외 en) */
@@ -23,7 +39,7 @@ export function detectLanguage(saved: string | null, browserLanguage: string): L
 export function t(key: MessageKey, vars: Record<string, string | number> = {}): string {
   return Object.entries(vars).reduce(
     (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
-    active[key],
+    lookup(key),
   );
 }
 

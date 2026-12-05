@@ -57,6 +57,7 @@ export class Hud {
   private readonly sfxButton: HTMLButtonElement;
   private readonly bgmButton: HTMLButtonElement;
   private readonly pauseButton: HTMLButtonElement;
+  private readonly languageButton: HTMLButtonElement;
 
   private readonly stage = requireElement("hud-stage");
 
@@ -69,7 +70,8 @@ export class Hud {
     this.sfxButton = bindButton("sfx-toggle", "hud.sfx", handlers.onToggleSfx);
     this.bgmButton = bindButton("bgm-toggle", "hud.bgm", handlers.onToggleBgm);
     this.pauseButton = bindButton("pause-btn", "hud.pause", handlers.onTogglePause);
-    bindButton("lang-btn", "hud.language", handlers.onToggleLanguage).textContent = LANGUAGE_BUTTON[language];
+    this.languageButton = bindButton("lang-btn", "hud.language", handlers.onToggleLanguage);
+    this.languageButton.textContent = LANGUAGE_BUTTON[language];
   }
 
   /** 타이틀에서 팩·판을 바꾸면 상단 제목도 바뀐다 */
@@ -89,6 +91,9 @@ export class Hud {
     // 플레이 중이 아닐 때(지도·결과)는 누를 일이 없으므로 흐리게
     this.pauseButton.disabled = !view.playing;
     this.pauseButton.classList.toggle("opacity-40", !view.playing);
+    // 언어를 바꾸면 새로 고침되므로 플레이 중에는 잠근다 — 판이 날아가지 않게 (Design clarity-pass 4장)
+    this.languageButton.disabled = view.playing;
+    this.languageButton.classList.toggle("opacity-40", view.playing);
     this.bgmButton.dataset.off = String(!view.bgm);
     this.sfxButton.setAttribute("aria-pressed", String(view.sfx));
     this.bgmButton.setAttribute("aria-pressed", String(view.bgm));

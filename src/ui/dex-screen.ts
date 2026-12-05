@@ -4,15 +4,17 @@ import { t, type MessageKey } from "./i18n";
 // 용어 도감 (Design factory-map 6장) — 모은 카드는 진하게, 아직은 "???"
 
 export type DexItem = { id: string; label: string; collected: boolean };
-export type DexGroup = { titleKey: MessageKey; items: DexItem[] };
+/** noteKey — 제목 아래 작은 안내 (예: 용어 카드는 연습장 4판에서 모임, Design clarity-pass 1장) */
+export type DexGroup = { titleKey: MessageKey; items: DexItem[]; noteKey?: MessageKey };
 export type DexHandlers = { onOpen: (cardId: string) => void; onBack: () => void };
 
 const LOCKED = "???";
 
-function group({ titleKey, items }: DexGroup, handlers: DexHandlers): HTMLElement {
+function group({ titleKey, items, noteKey }: DexGroup, handlers: DexHandlers): HTMLElement {
   const count = items.filter((item) => item.collected).length;
   return el("section", "mt-3", "", [
     el("h3", "mb-1 text-sm font-bold", `${t(titleKey)} ${count}/${items.length}`),
+    ...(noteKey ? [el("p", "mb-1 text-xs text-sky-600 dark:text-sky-300", t(noteKey))] : []),
     el(
       "div",
       "flex flex-wrap gap-1.5",

@@ -332,6 +332,7 @@
       "next": "Send IF-PP-003 (BWART 101) · KPI · next S2 Release opens",
       "can": "INSPECTED",
       "source": "mes-plus2 07-fourteen-buttons ⑬ S7 Goods Receipt",
+      "caution": "Finished goods into the FG warehouse — not material receiving from suppliers",
       "questionIds": [
         "s7-receipt",
         "no-star",
