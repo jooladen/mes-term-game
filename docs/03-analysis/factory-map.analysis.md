@@ -113,6 +113,28 @@
 
 검사: typecheck 0 · test 142 통과 · validate 통과(칸 11 · 문제 53) · build JS gzip 62.4KB
 
+## 6-2. v0.6.1 지도 논리 바로잡기 (Plan FM-11~14, Design 7-3)
+
+> 분석일 2026-12-05 · **결과: 13 / 13 = 100%** (전체 누계 58 / 58)
+
+| 항목 | 구현 | 검증 | 결과 |
+|---|---|---|:---:|
+| FM-11 `map.baseIds` — 기준정보는 바퀴 칸에서 빠짐 (1바퀴 7·2바퀴 10 + 바탕 1) | `map.json` 한·영, 스키마, `MapData.baseIds` | 테스트(구조) + validate 4팩 | ✅ |
+| FM-11 바퀴 밝힘 = 바탕 + 바퀴 칸 | `lapLit(map, lap, progress)` | 테스트(사슬만 다 밝혀도 2바퀴 안 열림) | ✅ |
+| FM-11 "▶ 다음" 바탕 먼저 | `nextTarget` | 테스트 + 브라우저("▶ 다음 칸: S1 기준정보") | ✅ |
+| FM-11 토큰은 사슬만, 바탕을 깨도 안 움직임 | `tokenNode`, `MapMode.tokenSpot`, `record` | 테스트(기준정보 깸 → move 없음, S0 깸 → S0→수신) + 브라우저(토큰이 S0 위) | ✅ |
+| FM-11 바탕 줄 화면 | `map-screen.baseRow` | 브라우저(PC·390·320, 한·영 "바탕"/"Base") | ✅ |
+| FM-12 `map.groups`, 같은 묶음 사이 "＋", "순서 없음" 꼬리표 (1바퀴는 표시 없음) | `MapMode.mapView` joinNext·anyOrder, `chainCard` | 테스트(불출·점검 ＋, 배치 꼬리표만, 확정 없음) + 브라우저 | ✅ |
+| FM-13 🏢 ERP 표지 + ★ 봉투가 그리로 | `erpMark` `data-erp`, `animate` | 브라우저 실측: 봉투 끝 위치가 ERP 표지 가운데에서 9px 안, 투명해짐 | ✅ |
+| FM-14 `collect(cardId, packId)` — 다른 팩 같은 id 무시 | `MapMode.collect/collectFrom`, `app.react` | 테스트(MES 기본 `work-order` → 안 모임, dev-core 연습장 → 모임, 지도 판 → 지도 팩) | ✅ |
+| 검사: 바탕을 사슬에 또 넣음·없는 바탕/묶음 칸 | `checkMap` | 테스트 3종 | ✅ |
+| 실측 변경: "＋" 동그라미, ▼ 오른쪽, 토큰 왼쪽 위, 360 미만 이름표 숨김 | map-screen | 브라우저: 토큰 ↔ 연결 표시 겹침 0 (320·390·1280 × 1·2바퀴) | ✅ |
+| 실측 변경: 주 버튼 sticky | map-screen | 브라우저: 9가지(3 폭 × 1바퀴·2바퀴·사건)에서 버튼이 화면 안 | ✅ |
+| 영어판 같은 구조 | `dev-core-en/map.json` | english-edition 테스트(바퀴·칸 구조 같음) + 브라우저("Base"·"Any order ＋") | ✅ |
+| 파일 기준 | app.ts 300 · map-mode 231 · map-screen 230 | wc | ✅ |
+
+검사: typecheck 0 · test 162 통과 · validate 4팩 통과 · build JS gzip 77.0KB · 스크립트 오류 0
+
 ## 7. 데이터 결정 (준 "확정")
 
 - `DELIVERED_YN` 분류 IS → **ERP**: ERP 오더 테이블(MOCK_SAP_ORDER)의 칸이고, 값은 수신 tx A가 N → Y로 바꿈 (HANDOFF 남은 일 2번 해결)
