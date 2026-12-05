@@ -3,6 +3,7 @@
 > 한 문장 정의: 떨어지는 MES 용어 블록을 맞는 업무 칸에 넣는 웹 게임. 블록을 누르면 그 용어의 "인물 카드"가 나온다.
 > 핵심 목적: MES 용어(주인공 이름)가 머릿속에 편하고 재미있게 암기되게 한다.
 > 작성: 2026-12-05 · 진행 체크는 `- [x]`로 표시
+> 플레이: https://mes-term-game.vercel.app · 저장소: https://github.com/jooladen/mes-term-game (`main`에 push하면 Vercel 자동 배포)
 
 ---
 
