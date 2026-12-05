@@ -1,15 +1,39 @@
 {
-  "givers": ["기준정보 담당", "ERP", "IF 담당", "현장"],
+  "givers": [
+    "기준정보 담당",
+    "ERP",
+    "IF 담당",
+    "현장"
+  ],
   "laps": [
     {
       "lap": 1,
       "title": "1바퀴 · 필수1 사슬",
-      "nodeIds": ["btn-s0", "btn-receive", "btn-confirm", "btn-issue", "btn-start", "btn-result", "btn-receipt"]
+      "nodeIds": [
+        "btn-s0",
+        "btn-receive",
+        "btn-confirm",
+        "btn-issue",
+        "btn-start",
+        "btn-result",
+        "btn-receipt"
+      ]
     },
     {
       "lap": 2,
       "title": "2바퀴 · 필수2 새 버튼 3개",
-      "nodeIds": ["btn-s0", "btn-receive", "btn-confirm", "btn-issue", "btn-check", "btn-assign", "btn-start", "btn-result", "btn-inspect", "btn-receipt"]
+      "nodeIds": [
+        "btn-s0",
+        "btn-receive",
+        "btn-confirm",
+        "btn-issue",
+        "btn-check",
+        "btn-assign",
+        "btn-start",
+        "btn-result",
+        "btn-inspect",
+        "btn-receipt"
+      ]
     }
   ],
   "nodes": [
@@ -20,13 +44,28 @@
       "system": "ERP",
       "holds": "MOCK_SAP_ORDER 1행 (DELIVERED_YN = N)",
       "needs": [
-        { "item": "오더 수량", "giver": "ERP", "note": "실무: 계획 담당자 또는 MRP" },
-        { "item": "품목 (FG_ITEM)", "giver": "기준정보 담당" },
-        { "item": "오더번호 AUFNR", "giver": "ERP", "note": "SAP 번호 범위" }
+        {
+          "item": "오더 수량",
+          "giver": "ERP",
+          "note": "실무: 계획 담당자 또는 MRP"
+        },
+        {
+          "item": "품목 (FG_ITEM)",
+          "giver": "기준정보 담당"
+        },
+        {
+          "item": "오더번호 AUFNR",
+          "giver": "ERP",
+          "note": "SAP 번호 범위"
+        }
       ],
       "next": "S2 수신 (DELIVERED_YN = N인 행)",
       "can": "항상 열림. 수량 1~1000",
-      "source": "mes-plus2 07-fourteen-buttons ② S0"
+      "source": "mes-plus2 07-fourteen-buttons ② S0",
+      "questionIds": [
+        "s0-create",
+        "rule-aufnr"
+      ]
     },
     {
       "id": "btn-receive",
@@ -36,12 +75,22 @@
       "flow": "receive",
       "holds": "IF_PROD_ORDER (CONFIRM_YN = N) + RECEIVE_HISTORY",
       "needs": [
-        { "item": "MOCK_SAP_ORDER (DELIVERED_YN = N)", "giver": "앞 버튼: S0 오더생성" },
-        { "item": "IF_MASTER·매핑 (IF 메타)", "giver": "IF 담당" }
+        {
+          "item": "MOCK_SAP_ORDER (DELIVERED_YN = N)",
+          "giver": "앞 버튼: S0 오더생성"
+        },
+        {
+          "item": "IF_MASTER·매핑 (IF 메타)",
+          "giver": "IF 담당"
+        }
       ],
       "next": "S2 확정 (CONFIRM_YN = N인 오더)",
       "can": "항상 열림. 실행 중이면 L(잠금), 받을 게 없으면 Z",
-      "source": "mes-plus2 07-fourteen-buttons ③ S2 수신"
+      "source": "mes-plus2 07-fourteen-buttons ③ S2 수신",
+      "questionIds": [
+        "s2-receive",
+        "fail-receive"
+      ]
     },
     {
       "id": "btn-confirm",
@@ -50,11 +99,18 @@
       "system": "MES",
       "holds": "WORK_ORDER (STATUS = RELEASED)",
       "needs": [
-        { "item": "IF_PROD_ORDER (CONFIRM_YN = N)", "giver": "앞 버튼: S2 수신" }
+        {
+          "item": "IF_PROD_ORDER (CONFIRM_YN = N)",
+          "giver": "앞 버튼: S2 수신"
+        }
       ],
       "next": "준비 3종: 불출·점검·배치 (RELEASED일 때만)",
       "can": "진행 중 작업지시가 없고, 확정 안 된 오더가 1건 이상",
-      "source": "mes-plus2 07-fourteen-buttons ④ S2 확정"
+      "source": "mes-plus2 07-fourteen-buttons ④ S2 확정",
+      "questionIds": [
+        "s2-confirm",
+        "light-confirm"
+      ]
     },
     {
       "id": "btn-issue",
@@ -65,13 +121,29 @@
       "flow": "send",
       "holds": "MAT_ISSUE (IF_FLAG = N) + 창고(WH) −·라인(LINE) +",
       "needs": [
-        { "item": "WORK_ORDER.PLAN_QTY", "giver": "앞 버튼: S2 확정" },
-        { "item": "BOM.QTY_PER", "giver": "기준정보 담당" },
-        { "item": "창고 자재 Lot (STOCK WH)", "giver": "ERP", "note": "구매입고 — 회사마다 다름" }
+        {
+          "item": "WORK_ORDER.PLAN_QTY",
+          "giver": "앞 버튼: S2 확정"
+        },
+        {
+          "item": "BOM.QTY_PER",
+          "giver": "기준정보 담당"
+        },
+        {
+          "item": "창고 자재 Lot (STOCK WH)",
+          "giver": "ERP",
+          "note": "구매입고 — 회사마다 다름"
+        }
       ],
       "next": "S4 착수 (LOT_INPUT) · IF-MM-001 송신 (BWART 261)",
       "can": "RELEASED이고 아직 불출 안 함. 재고가 모자라면 전체 취소",
-      "source": "mes-plus2 07-fourteen-buttons ⑤ S3 불출"
+      "source": "mes-plus2 07-fourteen-buttons ⑤ S3 불출",
+      "questionIds": [
+        "s3-issue",
+        "mat-issue-button",
+        "rule-flag-born",
+        "bundle-issue"
+      ]
     },
     {
       "id": "btn-check",
@@ -80,11 +152,17 @@
       "system": "MES",
       "holds": "EQUIP_CHECK (RESULT = OK) + 설비 CHECKED",
       "needs": [
-        { "item": "ROUTING.EQUIP_CD (설비 목록)", "giver": "기준정보 담당" }
+        {
+          "item": "ROUTING.EQUIP_CD (설비 목록)",
+          "giver": "기준정보 담당"
+        }
       ],
       "next": "S4 착수 조건 (준비 완료)",
       "can": "RELEASED이고 아직 점검 안 함",
-      "source": "mes-plus2 07-fourteen-buttons ⑥ S3 점검"
+      "source": "mes-plus2 07-fourteen-buttons ⑥ S3 점검",
+      "questionIds": [
+        "s3-check"
+      ]
     },
     {
       "id": "btn-assign",
@@ -93,12 +171,22 @@
       "system": "MES",
       "holds": "WORKER_ASSIGN (OP10/20/30 × 작업자)",
       "needs": [
-        { "item": "ROUTING·WORKER 명부", "giver": "기준정보 담당" },
-        { "item": "공정별 작업자 선택", "giver": "현장", "note": "현장 관리자 등 — 회사마다 다름" }
+        {
+          "item": "ROUTING·WORKER 명부",
+          "giver": "기준정보 담당"
+        },
+        {
+          "item": "공정별 작업자 선택",
+          "giver": "현장",
+          "note": "현장 관리자 등 — 회사마다 다름"
+        }
       ],
       "next": "S4 착수 조건 · S5 실적의 WORKER_ID",
       "can": "RELEASED이고 아직 배치 안 함. 빈 공정이 있으면 실패",
-      "source": "mes-plus2 07-fourteen-buttons ⑦ S3 배치"
+      "source": "mes-plus2 07-fourteen-buttons ⑦ S3 배치",
+      "questionIds": [
+        "s3-assign"
+      ]
     },
     {
       "id": "btn-start",
@@ -107,13 +195,28 @@
       "system": "MES",
       "holds": "PROD_LOT + LOT_INPUT + 라인 재고 − + WORK_ORDER RUNNING + 첫 설비 RUNNING",
       "needs": [
-        { "item": "MAT_ISSUE (불출 기록)", "giver": "앞 버튼: S3 불출" },
-        { "item": "PBT·비가동·PRI", "giver": "기준정보 담당", "note": "이 앱은 화면 입력 — 회사마다 다름" },
-        { "item": "첫 공정 설비 (ROUTING)", "giver": "기준정보 담당" }
+        {
+          "item": "MAT_ISSUE (불출 기록)",
+          "giver": "앞 버튼: S3 불출"
+        },
+        {
+          "item": "PBT·비가동·PRI",
+          "giver": "기준정보 담당",
+          "note": "이 앱은 화면 입력 — 회사마다 다름"
+        },
+        {
+          "item": "첫 공정 설비 (ROUTING)",
+          "giver": "기준정보 담당"
+        }
       ],
       "next": "S5 OP10 실적 (START_QTY) · Lot 족보 · KPI",
       "can": "RELEASED이고 불출·점검·배치가 모두 끝남",
-      "source": "mes-plus2 07-fourteen-buttons ⑧ S4 착수"
+      "source": "mes-plus2 07-fourteen-buttons ⑧ S4 착수",
+      "questionIds": [
+        "s4-start",
+        "bundle-start-not",
+        "light-start"
+      ]
     },
     {
       "id": "btn-result",
@@ -124,13 +227,29 @@
       "flow": "send",
       "holds": "OPER_RESULT (투입·양품·불량, IF_FLAG = N)",
       "needs": [
-        { "item": "PROD_LOT.START_QTY (OP10 투입)", "giver": "앞 버튼: S4 착수" },
-        { "item": "양품·불량 수량", "giver": "현장", "note": "작업자 입력 또는 설비 자동 수집 — 회사마다 다름" },
-        { "item": "WORKER_ASSIGN (작업자)", "giver": "앞 버튼: S3 배치" }
+        {
+          "item": "PROD_LOT.START_QTY (OP10 투입)",
+          "giver": "앞 버튼: S4 착수"
+        },
+        {
+          "item": "양품·불량 수량",
+          "giver": "현장",
+          "note": "작업자 입력 또는 설비 자동 수집 — 회사마다 다름"
+        },
+        {
+          "item": "WORKER_ASSIGN (작업자)",
+          "giver": "앞 버튼: S3 배치"
+        }
       ],
       "next": "다음 공정 · S6 검사 (OP30 GOOD_QTY) · IF-PP-002 송신",
       "can": "RUNNING이고 지금 차례 공정만. 양품 + 불량 = 투입",
-      "source": "mes-plus2 07-fourteen-buttons ⑨⑩⑪ S5 실적"
+      "source": "mes-plus2 07-fourteen-buttons ⑨⑩⑪ S5 실적",
+      "questionIds": [
+        "s5-result",
+        "rule-flag-sent",
+        "rule-flag-failed",
+        "light-op-order"
+      ]
     },
     {
       "id": "btn-inspect",
@@ -139,12 +258,23 @@
       "system": "MES",
       "holds": "INSPECTION + WORK_ORDER INSPECTED",
       "needs": [
-        { "item": "OP30 GOOD_QTY (검사 수량)", "giver": "앞 버튼: S5 실적" },
-        { "item": "불합격 수량", "giver": "현장", "note": "품질 검사원" }
+        {
+          "item": "OP30 GOOD_QTY (검사 수량)",
+          "giver": "앞 버튼: S5 실적"
+        },
+        {
+          "item": "불합격 수량",
+          "giver": "현장",
+          "note": "품질 검사원"
+        }
       ],
       "next": "S7 입고 (PASS_QTY) · KPI GQ",
       "can": "OPS_DONE. 불합격 0 ~ 검사 수량",
-      "source": "mes-plus2 07-fourteen-buttons ⑫ S6 검사"
+      "source": "mes-plus2 07-fourteen-buttons ⑫ S6 검사",
+      "questionIds": [
+        "s6-inspect",
+        "light-inspect"
+      ]
     },
     {
       "id": "btn-receipt",
@@ -155,11 +285,64 @@
       "flow": "send",
       "holds": "FG_RECEIPT (IF_FLAG = N) + 완제품창고(FG) + + WORK_ORDER COMPLETED",
       "needs": [
-        { "item": "INSPECTION.PASS_QTY (합격 수량)", "giver": "앞 버튼: S6 검사" }
+        {
+          "item": "INSPECTION.PASS_QTY (합격 수량)",
+          "giver": "앞 버튼: S6 검사"
+        }
       ],
       "next": "IF-PP-003 송신 (BWART 101) · KPI · 다음 S2 확정 열림",
       "can": "INSPECTED",
-      "source": "mes-plus2 07-fourteen-buttons ⑬ S7 입고"
+      "source": "mes-plus2 07-fourteen-buttons ⑬ S7 입고",
+      "questionIds": [
+        "s7-receipt",
+        "no-star",
+        "bundle-receipt",
+        "light-receipt"
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "inc-recv-missing",
+      "title": "ERP엔 있는데 MES엔 없어요",
+      "nodeId": "btn-receive",
+      "questionIds": [
+        "diag-erp-only",
+        "recv-missing-flag",
+        "recv-missing-retry",
+        "recv-missing-fix"
+      ]
+    },
+    {
+      "id": "inc-mes-only",
+      "title": "MES에선 했는데 ERP에 없어요",
+      "nodeId": "btn-result",
+      "questionIds": [
+        "diag-mes-only",
+        "send-500",
+        "send-retry-count"
+      ]
+    },
+    {
+      "id": "inc-twice",
+      "title": "ERP에 두 번 들어갔어요",
+      "nodeId": "btn-receipt",
+      "questionIds": [
+        "diag-twice",
+        "send-p-stuck",
+        "send-p-reset-risk",
+        "send-p-first"
+      ]
+    },
+    {
+      "id": "inc-disabled",
+      "title": "버튼이 안 눌려요",
+      "nodeId": "btn-start",
+      "questionIds": [
+        "light-why-disabled",
+        "light-released-open",
+        "light-one-order"
+      ]
     }
   ]
 }
