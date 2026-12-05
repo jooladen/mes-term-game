@@ -1,21 +1,16 @@
-import packJson from "../content/packs/mes-basic/pack.json";
-import termsJson from "../content/packs/mes-basic/terms.json";
 import { GameApp } from "./app";
-import { loadPack } from "./content-loader/load-pack";
+import { loadBundledPacks } from "./content-loader/bundled-packs";
 import { createBrowserStorage } from "./platform/storage";
 import { errorScreen, showOverlay } from "./ui/dom";
 import { requireElement } from "./ui/hud";
 
-const STAGE = 1;
-
 const overlay = requireElement<HTMLDivElement>("overlay");
-const loaded = loadPack(packJson, termsJson);
+// content/packs/* 의 모든 팩을 읽는다 — 팩 폴더를 추가하면 타이틀 선반에 자동으로 나타난다
+const loaded = loadBundledPacks();
 
 if (loaded.ok) {
   new GameApp({
-    pack: loaded.pack,
-    terms: loaded.terms,
-    stage: STAGE,
+    packs: loaded.packs,
     storage: createBrowserStorage(() => window.localStorage),
     canvas: requireElement<HTMLCanvasElement>("game"),
     overlay,

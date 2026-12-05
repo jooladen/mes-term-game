@@ -31,7 +31,7 @@ export function createGame(questions: readonly Question[], rng: Rng): GameState 
     correctCount: 0,
     answeredCount: 0,
     speedMultiplier: 1,
-    wrongTermIds: [],
+    wrongCardIds: [],
     feedback: null,
     pause: null,
   };
@@ -68,10 +68,10 @@ function land(state: GameState, lane: number | null, ctx: GameContext): GameStat
   // 카드를 보고 맞힌 문제는 "힌트 사용": 점수·연속 변화 없이 답한 수만 올리고 다시 출제
   const progress = correct && hinted ? { answeredCount: state.answeredCount + 1 } : applyAnswer(state, correct);
   const mastered = correct && !hinted;
-  const wrongTermIds =
-    mastered || state.wrongTermIds.includes(question.termId)
-      ? state.wrongTermIds
-      : [...state.wrongTermIds, question.termId];
+  const wrongCardIds =
+    mastered || state.wrongCardIds.includes(question.cardId)
+      ? state.wrongCardIds
+      : [...state.wrongCardIds, question.cardId];
 
   return {
     ...state,
@@ -79,7 +79,7 @@ function land(state: GameState, lane: number | null, ctx: GameContext): GameStat
     status: "resolving",
     deck: mastered ? state.deck : requeue(state.deck, question, ctx.rng),
     current: { ...current, lane, y: landingRow(state) },
-    wrongTermIds,
+    wrongCardIds,
     feedback: {
       correct,
       hinted,
@@ -159,7 +159,7 @@ export function applyCommand(state: GameState, command: Command, ctx: GameContex
         ...state,
         status: "paused",
         current: { ...state.current, hinted: true },
-        pause: { reason: "card", termId: state.current.question.termId, resumeTo: "falling" },
+        pause: { reason: "card", cardId: state.current.question.cardId, resumeTo: "falling" },
       };
     case "pause":
       if (state.status !== "falling" && state.status !== "countdown") return state;

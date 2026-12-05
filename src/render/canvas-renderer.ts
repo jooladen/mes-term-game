@@ -1,6 +1,7 @@
 import { COUNTDOWN_MS, FEEDBACK_MS, LANE_COUNT, MS_PER_SECOND } from "../core/constants";
 import type { GameState, QuestionKind, Theme } from "../core/types";
 import { ATTRACT_ALPHA, attractRect, type AttractBlock } from "./attract";
+import { drawBlockMarks } from "./block-marks";
 import { SQUASH_LIFE_MS, drawEffects, type Effects } from "./effects";
 import { BLOCK_PADDING, CANVAS, FIELD_HEIGHT, LABEL_AREA_HEIGHT, LANE_WIDTH, ROW_HEIGHT, blockRect } from "./layout";
 import { PALETTES, type Palette } from "./palette";
@@ -19,7 +20,6 @@ const GRID_SIZE = 40;
 const GRID_SPEED = 0.02; // px/ms
 const FLOOR_EASE_PER_MS = 0.012;
 const SQUASH_AMOUNT = 0.18;
-const BADGE_FONT_PX = 9;
 const COUNTDOWN_PULSE = 0.5;
 
 export type RenderFrame = {
@@ -43,13 +43,17 @@ export class CanvasRenderer {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly badgeLabels: Record<QuestionKind, string>,
-    /** 보기 문구(분류 라벨) → 아이콘. 분류 문제에서만 칸에 아이콘이 붙는다 */
-    private readonly choiceIcons: ReadonlyMap<string, string> = new Map(),
+    /** 보기 문구(분류 라벨) → 아이콘. 분류 문제에서만 칸에 아이콘이 붙는다. 팩을 바꾸면 setChoiceIcons */
+    private choiceIcons: ReadonlyMap<string, string> = new Map(),
   ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D를 사용할 수 없습니다");
     this.ctx = ctx;
     this.resize();
+  }
+
+  setChoiceIcons(icons: ReadonlyMap<string, string>): void {
+    this.choiceIcons = icons;
   }
 
   /** 고해상도 화면에서 글자가 흐리지 않도록 픽셀 비율을 맞춘다 */
@@ -244,7 +248,7 @@ export class CanvasRenderer {
     ctx.beginPath();
     ctx.roundRect(4, 3, rect.width - 8, rect.height * 0.32, 8);
     ctx.fill();
-    this.drawBadge(current.question.kind, rect.width, palette);
+    drawBlockMarks(ctx, current.question, rect.width, this.badgeLabels[current.question.kind], palette);
     ctx.fillStyle = palette.blockText;
     ctx.font = `800 ${BLOCK_FONT_PX}px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
@@ -252,22 +256,6 @@ export class CanvasRenderer {
     const lines = wrapText(ctx, current.question.prompt, rect.width - 10, BLOCK_MAX_LINES);
     drawCenteredLines(ctx, lines, rect.width / 2, rect.height / 2 + 3, BLOCK_FONT_PX);
     ctx.restore();
-  }
-
-  /** 문제 종류 배지 — 블록 위쪽 가장자리에 걸쳐 붙는다 */
-  private drawBadge(kind: QuestionKind, blockWidth: number, palette: Palette): void {
-    const ctx = this.ctx;
-    const label = this.badgeLabels[kind];
-    ctx.font = `800 ${BADGE_FONT_PX}px ${FONT_FAMILY}`;
-    const width = ctx.measureText(label).width + 10;
-    ctx.fillStyle = palette.badgeBg;
-    ctx.beginPath();
-    ctx.roundRect((blockWidth - width) / 2, -7, width, 13, 6);
-    ctx.fill();
-    ctx.fillStyle = palette.badgeText;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, blockWidth / 2, 0);
   }
 
   private drawCountdown(state: GameState, palette: Palette): void {

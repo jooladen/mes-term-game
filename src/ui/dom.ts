@@ -1,6 +1,6 @@
 import type { Grade } from "../core/grade";
 import type { Category, Term } from "../core/types";
-import { labelWithIcon, type ResolvedBrand } from "./branding";
+import { labelWithIcon } from "./branding";
 import { t, type MessageKey } from "./i18n";
 
 // 오버레이 화면 빌더 — 데이터는 textContent로만 넣는다 (innerHTML 미사용)
@@ -11,11 +11,11 @@ const PANEL =
 const BUTTON =
   "mt-4 w-full rounded-xl bg-sky-600 px-4 py-3 font-bold text-white hover:bg-sky-500 " +
   "focus:outline-none focus:ring-4 focus:ring-sky-400/50";
-const SUB_BUTTON =
+export const SUB_BUTTON =
   "rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-300 " +
   "dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600";
 
-function el<K extends keyof HTMLElementTagNameMap>(
+export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = "",
   text = "",
@@ -28,14 +28,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function button(label: string, onClick: () => void, className = BUTTON): HTMLButtonElement {
+export function button(label: string, onClick: () => void, className = BUTTON): HTMLButtonElement {
   const node = el("button", className, label);
   node.type = "button";
   node.addEventListener("click", onClick);
   return node;
 }
 
-function panel(children: HTMLElement[]): HTMLElement {
+export function panel(children: HTMLElement[]): HTMLElement {
   return el("div", `${PANEL} panel-pop`, "", children);
 }
 
@@ -61,29 +61,7 @@ const GRADE_COLORS: Record<Grade, string> = {
   C: "text-slate-400 border-slate-400",
 };
 
-export type TitleInfo = {
-  brand: ResolvedBrand;
-  stageTitle: string;
-  best: number;
-};
-
-/** 타이틀 화면 — 로고, 부제, 판, 소개, 최고 점수, 시작, 조작법 (Design first-impression 3장) */
-export function startScreen(info: TitleInfo, onStart: () => void): HTMLElement {
-  const bestLine = info.best > 0 ? [el("p", "mt-2 text-sm font-semibold text-amber-500 dark:text-amber-300", t("start.best", { best: info.best }))] : [];
-  return panel([
-    el("div", "text-center", "", [
-      el("h1", "logo-title text-5xl font-black tracking-tight", info.brand.title),
-      el("p", "mt-1 text-lg font-bold text-slate-700 dark:text-slate-200", info.brand.subtitle),
-      el("p", "mt-2 inline-block rounded-full bg-sky-100 px-3 py-0.5 text-sm font-semibold text-sky-700 dark:bg-sky-900/50 dark:text-sky-300", info.stageTitle),
-      ...bestLine,
-    ]),
-    el("p", "mt-5 text-center leading-relaxed", info.brand.tagline),
-    button(t("start.button"), onStart),
-    el("p", "mt-4 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed", t("start.controls")),
-  ]);
-}
-
-function cardRow(labelKey: MessageKey, value: string): HTMLElement {
+export function cardRow(labelKey: MessageKey, value: string): HTMLElement {
   return el("div", "grid grid-cols-[6.5rem_1fr] gap-2 py-1.5 border-b border-slate-200 dark:border-slate-700", "", [
     el("dt", "text-sm font-semibold text-slate-500 dark:text-slate-400", t(labelKey)),
     el("dd", "leading-snug", value),
@@ -97,18 +75,16 @@ export function cardScreen(
   note = "",
 ): HTMLElement {
   const category = labelWithIcon(categories.find((item) => item.id === term.category), term.category);
-  const noteNodes = note
-    ? [el("p", "mb-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", note)]
-    : [];
   return panel([
-    ...noteNodes,
+    ...hintNote(note),
     el("h2", "text-2xl font-extrabold", term.name),
     el("p", "text-sm text-slate-500 dark:text-slate-400", term.nameEn),
     el("dl", "mt-3", "", [
       cardRow("card.category", category),
       cardRow("card.does", term.does),
-      cardRow("card.output", term.output),
-      cardRow("card.input", term.inputs.join(", ")),
+      // Output·Input이 없는 용어는 그 줄을 숨긴다 (Design dev-core-pack 3장)
+      ...(term.output ? [cardRow("card.output", term.output)] : []),
+      ...(term.inputs ? [cardRow("card.input", term.inputs.join(", "))] : []),
       cardRow("card.owner", term.owner),
       cardRow("card.aliases", term.aliases.join(", ") || "-"),
       cardRow("card.why", term.why),
@@ -116,6 +92,13 @@ export function cardScreen(
     ]),
     button(t("card.close"), onClose),
   ]);
+}
+
+/** 플레이 중 카드를 열면 맨 위에 붙는 "힌트 사용" 안내 */
+export function hintNote(note: string): HTMLElement[] {
+  return note
+    ? [el("p", "mb-3 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", note)]
+    : [];
 }
 
 export function pauseScreen(onResume: () => void): HTMLElement {
@@ -128,9 +111,16 @@ export type EndSummary = {
   best: number;
   newBest: boolean;
   maxCombo: number;
-  wrongTerms: Term[];
+  /** 틀린 카드 — 용어 이름 또는 직접 쓴 문제 문구 */
+  wrongCards: { id: string; label: string }[];
   grade: Grade;
   accuracyPercent: number;
+};
+
+export type EndHandlers = {
+  onReview: (cardId: string) => void;
+  onRetry: () => void;
+  onTitle: () => void;
 };
 
 /** 등급 도장 — 오른쪽 위에 비스듬히 찍힌다 */
@@ -144,11 +134,11 @@ function gradeStamp(grade: Grade): HTMLElement {
   return stamp;
 }
 
-export function endScreen(summary: EndSummary, onReview: (term: Term) => void, onRetry: () => void): HTMLElement {
+export function endScreen(summary: EndSummary, handlers: EndHandlers): HTMLElement {
   const wrongList =
-    summary.wrongTerms.length === 0
+    summary.wrongCards.length === 0
       ? [el("p", "text-sm text-slate-500 dark:text-slate-400", t("end.noWrong"))]
-      : [el("div", "flex flex-wrap gap-2", "", summary.wrongTerms.map((term) => button(term.name, () => onReview(term), SUB_BUTTON)))];
+      : [el("div", "flex flex-wrap gap-2", "", summary.wrongCards.map((card) => button(card.label, () => handlers.onReview(card.id), SUB_BUTTON)))];
   const scoreLine = el("p", "mt-3 text-xl font-bold tabular-nums");
   countUp(scoreLine, (value) => t("end.score", { score: value }), summary.score);
   const root = panel([
@@ -159,7 +149,8 @@ export function endScreen(summary: EndSummary, onReview: (term: Term) => void, o
     el("p", "text-slate-600 dark:text-slate-400", t("end.maxCombo", { maxCombo: summary.maxCombo })),
     el("h3", "mt-4 mb-2 font-semibold", t("end.wrongTitle")),
     ...wrongList,
-    button(t("end.retry"), onRetry),
+    button(t("end.retry"), handlers.onRetry),
+    button(t("end.title"), handlers.onTitle, `${SUB_BUTTON} mt-2 w-full py-2.5`),
   ]);
   root.classList.add("relative");
   root.append(gradeStamp(summary.grade));

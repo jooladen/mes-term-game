@@ -5,7 +5,6 @@ import type {
   PromptTemplates,
   Question,
   QuestionIssue,
-  QuestionKind,
   Rng,
   Term,
 } from "./types";
@@ -23,7 +22,7 @@ function fillPrompt(template: string, term: Term): string {
 
 /** 이 용어의 실제 정답이 될 수 있는 값 — 오답 보기에서 반드시 제외 */
 function ownValues(term: Term): Set<string> {
-  return new Set([...term.inputs, term.output]);
+  return new Set([...(term.inputs ?? []), ...(term.output ? [term.output] : [])]);
 }
 
 function distractorPool(term: Term, allTerms: readonly Term[], kind: "input" | "output"): string[] {
@@ -31,10 +30,15 @@ function distractorPool(term: Term, allTerms: readonly Term[], kind: "input" | "
   const pool = new Set<string>();
   for (const other of allTerms) {
     if (other.id === term.id) continue;
-    pool.add(other.output);
-    if (kind === "input") other.inputs.forEach((value) => pool.add(value));
+    if (other.output) pool.add(other.output);
+    if (kind === "input") other.inputs?.forEach((value) => pool.add(value));
   }
   return [...pool].filter((value) => !excluded.has(value));
+}
+
+/** Input·Output 중 데이터가 있는 쪽만 관계 문제 대상 (Design dev-core-pack 3장) */
+function relationKinds(term: Term): ("input" | "output")[] {
+  return [...(term.inputs ? (["input"] as const) : []), ...(term.output ? (["output"] as const) : [])];
 }
 
 export function buildClassifyQuestion(
@@ -44,12 +48,12 @@ export function buildClassifyQuestion(
 ): Question | QuestionIssue {
   const answerIndex = categories.findIndex((category) => category.id === term.category);
   if (answerIndex < 0) {
-    return { termId: term.id, kind: "classify", reason: `알 수 없는 분류: ${term.category}` };
+    return { cardId: term.id, kind: "classify", reason: `알 수 없는 분류: ${term.category}` };
   }
   return {
     id: `${term.id}:classify`,
     kind: "classify",
-    termId: term.id,
+    cardId: term.id,
     prompt: fillPrompt(templates.classify, term),
     choices: categories.map((category) => category.label),
     answerIndex,
@@ -63,20 +67,20 @@ export function buildRelationQuestion(
   templates: PromptTemplates,
   rng: Rng,
 ): Question | QuestionIssue {
-  const candidates = kind === "input" ? term.inputs : [term.output];
+  const candidates = kind === "input" ? (term.inputs ?? []) : term.output ? [term.output] : [];
   const answer = pickDistinct(candidates, 1, rng)[0];
   if (answer === undefined) {
-    return { termId: term.id, kind, reason: "정답 후보가 없음" };
+    return { cardId: term.id, kind, reason: "정답 후보가 없음" };
   }
   const pool = distractorPool(term, allTerms, kind);
   if (pool.length < DISTRACTOR_COUNT) {
-    return { termId: term.id, kind, reason: `오답 보기 후보 부족 (${pool.length}개)` };
+    return { cardId: term.id, kind, reason: `오답 보기 후보 부족 (${pool.length}개)` };
   }
   const choices = shuffle([answer, ...pickDistinct(pool, DISTRACTOR_COUNT, rng)], rng);
   return {
     id: `${term.id}:${kind}`,
     kind,
-    termId: term.id,
+    cardId: term.id,
     prompt: fillPrompt(templates[kind], term),
     choices,
     answerIndex: choices.indexOf(answer),
@@ -102,16 +106,20 @@ export function buildQuestions(
     if (isQuestion(classify)) questions.push(classify);
     else issues.push(classify);
 
-    const first: "input" | "output" = rng() < 0.5 ? "input" : "output";
-    const second: "input" | "output" = first === "input" ? "output" : "input";
-    const relation = buildRelationQuestion(term, terms, first, templates, rng);
-    if (isQuestion(relation)) {
-      questions.push(relation);
-      continue;
+    // 난수로 순서를 정해 하나를 시도하고, 안 되면 다른 쪽. Input·Output이 없는 용어는 관계 문제 없음
+    const kinds = relationKinds(term);
+    const ordered = kinds.length === 2 && rng() >= 0.5 ? [...kinds].reverse() : kinds;
+    const failures: QuestionIssue[] = [];
+    for (const kind of ordered) {
+      const relation = buildRelationQuestion(term, terms, kind, templates, rng);
+      if (isQuestion(relation)) {
+        questions.push(relation);
+        failures.length = 0;
+        break;
+      }
+      failures.push(relation);
     }
-    const fallback = buildRelationQuestion(term, terms, second, templates, rng);
-    if (isQuestion(fallback)) questions.push(fallback);
-    else issues.push(relation, fallback);
+    issues.push(...failures);
   }
 
   return { questions, issues };
@@ -120,16 +128,15 @@ export function buildQuestions(
 /** 모든 용어가 Input·Output 문제를 둘 다 만들 수 있는지 검사 (validate:content 용) */
 export function checkRelationFeasibility(terms: readonly Term[]): QuestionIssue[] {
   const issues: QuestionIssue[] = [];
-  const kinds: Extract<QuestionKind, "input" | "output">[] = ["input", "output"];
   for (const term of terms) {
-    for (const kind of kinds) {
-      if (kind === "input" && term.inputs.length === 0) {
-        issues.push({ termId: term.id, kind, reason: "Input이 비어 있음" });
+    for (const kind of relationKinds(term)) {
+      if (kind === "input" && (term.inputs ?? []).length === 0) {
+        issues.push({ cardId: term.id, kind, reason: "Input이 비어 있음" });
         continue;
       }
       const poolSize = distractorPool(term, terms, kind).length;
       if (poolSize < DISTRACTOR_COUNT) {
-        issues.push({ termId: term.id, kind, reason: `오답 보기 후보 부족 (${poolSize}개)` });
+        issues.push({ cardId: term.id, kind, reason: `오답 보기 후보 부족 (${poolSize}개)` });
       }
     }
   }

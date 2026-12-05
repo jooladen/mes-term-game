@@ -22,7 +22,7 @@ import {
   updateEffects,
 } from "../src/render/effects";
 import { createEndSummary } from "../src/end-summary";
-import { makeQuestion, makeTerm } from "./helpers";
+import { makeQuestion } from "./helpers";
 
 const ctx: GameContext = { rng: createRng(3), mode: classicFall };
 const types = (events: GameEvent[]): string[] => events.map((event) => event.type);
@@ -114,8 +114,7 @@ describe("grade", () => {
 });
 
 describe("createEndSummary", () => {
-  it("등급·정답률·신기록·틀린 용어를 계산한다", () => {
-    const term = { ...makeTerm("x"), name: "엑스" };
+  it("등급·정답률·신기록·틀린 카드(이름표)를 계산한다", () => {
     const ended: GameState = {
       ...createGame([], createRng(1)),
       status: "stageClear",
@@ -123,13 +122,13 @@ describe("createEndSummary", () => {
       correctCount: 19,
       answeredCount: 20,
       maxCombo: 9,
-      wrongTermIds: ["x", "unknown"],
+      wrongCardIds: ["x", "unknown"],
     };
-    const summary = createEndSummary(ended, 300, new Map([["x", term]]));
+    const summary = createEndSummary(ended, 300, new Map([["x", "엑스"]]));
     expect(summary).toMatchObject({ grade: "S", accuracyPercent: 95, cleared: true, best: 500, newBest: true, maxCombo: 9 });
-    expect(summary.wrongTerms.map((item) => item.name)).toEqual(["엑스"]);
+    expect(summary.wrongCards).toEqual([{ id: "x", label: "엑스" }]);
     const notBest = createEndSummary({ ...ended, status: "gameOver" }, 900, new Map());
-    expect(notBest).toMatchObject({ grade: "A", cleared: false, best: 900, newBest: false, wrongTerms: [] });
+    expect(notBest).toMatchObject({ grade: "A", cleared: false, best: 900, newBest: false, wrongCards: [] });
   });
 });
 

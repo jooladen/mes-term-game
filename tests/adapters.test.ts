@@ -44,13 +44,13 @@ describe("실제 콘텐츠 (mes-basic)", () => {
     for (let seed = 1; seed <= 60; seed++) {
       const { questions } = buildQuestions(terms, pack.categories, TEMPLATES, createRng(seed));
       for (const question of questions) {
-        const term = termById.get(question.termId);
+        const term = termById.get(question.cardId);
         const answer = question.choices[question.answerIndex];
         if (!term || answer === undefined) throw new Error(`잘못된 문제 ${question.id}`);
         const categoryLabel = pack.categories.find((category) => category.id === term.category)?.label;
         const onCard =
           question.kind === "classify" ? answer === categoryLabel
-          : question.kind === "input" ? term.inputs.includes(answer)
+          : question.kind === "input" ? (term.inputs ?? []).includes(answer)
           : answer === term.output;
         if (!onCard) missing.push(`${question.id} → ${answer}`);
       }

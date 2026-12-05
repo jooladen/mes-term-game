@@ -90,7 +90,7 @@ describe("buildQuestions", () => {
     const terms = [makeTerm("noInput", { inputs: [] }), ...makeTerms(5)];
     for (let seed = 1; seed <= 20; seed++) {
       const { questions } = buildQuestions(terms, CATEGORIES, TEMPLATES, createRng(seed));
-      const relation = questions.find((question) => question.termId === "noInput" && question.kind !== "classify");
+      const relation = questions.find((question) => question.cardId === "noInput" && question.kind !== "classify");
       expect(relation?.kind).toBe("output");
     }
   });
@@ -105,7 +105,7 @@ describe("buildQuestions", () => {
   it("분류가 잘못된 용어는 분류 issue를 남긴다", () => {
     const terms = [makeTerm("bad", { category: "unknown" }), ...makeTerms(5)];
     const { issues } = buildQuestions(terms, CATEGORIES, TEMPLATES, createRng(1));
-    expect(issues).toContainEqual(expect.objectContaining({ termId: "bad", kind: "classify" }));
+    expect(issues).toContainEqual(expect.objectContaining({ cardId: "bad", kind: "classify" }));
   });
 });
 
@@ -116,7 +116,7 @@ describe("checkRelationFeasibility", () => {
 
   it("Input이 비었거나 후보가 부족하면 알려준다", () => {
     const issues = checkRelationFeasibility([makeTerm("x", { inputs: [] }), makeTerm("y")]);
-    expect(issues).toContainEqual(expect.objectContaining({ termId: "x", kind: "input", reason: "Input이 비어 있음" }));
+    expect(issues).toContainEqual(expect.objectContaining({ cardId: "x", kind: "input", reason: "Input이 비어 있음" }));
     expect(issues.some((issue) => issue.reason.includes("후보 부족"))).toBe(true);
   });
 });

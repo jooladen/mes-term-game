@@ -1,16 +1,16 @@
 import type * as z from "zod";
 import { LANE_COUNT } from "../core/constants";
-import type { Pack, Term } from "../core/types";
-import { packSchema, termsSchema } from "./schema";
+import type { AuthoredQuestion, Pack, Term } from "../core/types";
+import { packSchema, questionsSchema, termsSchema } from "./schema";
 
-export type LoadResult =
-  | { ok: true; pack: Pack; terms: Term[] }
-  | { ok: false; errors: string[] };
+export type LoadedPack = { pack: Pack; terms: Term[]; questions: AuthoredQuestion[] };
+
+export type LoadResult = ({ ok: true } & LoadedPack) | { ok: false; errors: string[] };
 
 /** 오류 위치를 "[항목 id] 필드: 메시지" 형태로 바꾼다 (Plan 실패 지도) */
-function termLabel(rawTerms: unknown, index: unknown): string {
-  if (typeof index !== "number" || !Array.isArray(rawTerms)) return "terms";
-  const item: unknown = rawTerms[index];
+function itemLabel(rawItems: unknown, index: unknown, fallback: string): string {
+  if (typeof index !== "number" || !Array.isArray(rawItems)) return fallback;
+  const item: unknown = rawItems[index];
   if (item && typeof item === "object" && "id" in item && typeof item.id === "string") return item.id;
   return `#${index}`;
 }
@@ -22,30 +22,56 @@ function formatIssues(issues: readonly z.core.$ZodIssue[], label: (path: Propert
   });
 }
 
-function crossCheck(pack: Pack, terms: readonly Term[]): string[] {
+function checkTerms(pack: Pack, terms: readonly Term[], seen: Set<string>, stageNumbers: Set<number>): string[] {
   const errors: string[] = [];
-  if (pack.categories.length !== LANE_COUNT) {
-    errors.push(`[pack] categories: 분류는 정확히 ${LANE_COUNT}개여야 함 (현재 ${pack.categories.length}개)`);
-  }
   const categoryIds = new Set(pack.categories.map((category) => category.id));
-  const stageNumbers = new Set(pack.stages.map((stage) => stage.stage));
-  const seen = new Set<string>();
   for (const term of terms) {
     if (seen.has(term.id)) errors.push(`[${term.id}] id: 중복된 id`);
     seen.add(term.id);
     if (!categoryIds.has(term.category)) errors.push(`[${term.id}] category: 팩에 없는 분류 '${term.category}'`);
     if (!stageNumbers.has(term.stage)) errors.push(`[${term.id}] stage: 팩에 없는 판 ${term.stage}`);
     // "생산실적의 Output = 생산실적"처럼 자기 이름이면 정답 노릇을 못 한다 (2026-12-05 전수 검사에서 발견)
-    if (term.output.trim() === term.name.trim()) {
+    if (term.output !== undefined && term.output.trim() === term.name.trim()) {
       errors.push(`[${term.id}] output: 용어 이름과 같음 — 이 용어가 만들어 내는 내용을 적어야 함`);
     }
   }
   return errors;
 }
 
-export function loadPack(rawPack: unknown, rawTerms: unknown): LoadResult {
+/** 직접 쓴 문제 교차 검사 (Design dev-core-pack 2장) — 특히 "해설에 정답이 있어야 한다" */
+function checkQuestions(questions: readonly AuthoredQuestion[], seen: Set<string>, stageNumbers: Set<number>): string[] {
+  const errors: string[] = [];
+  for (const question of questions) {
+    const label = `[${question.id}]`;
+    if (seen.has(question.id)) errors.push(`${label} id: 중복된 id (용어 id 포함)`);
+    seen.add(question.id);
+    if (!stageNumbers.has(question.stage)) errors.push(`${label} stage: 팩에 없는 판 ${question.stage}`);
+    if (new Set(question.distractors).size !== question.distractors.length) errors.push(`${label} distractors: 오답끼리 중복`);
+    if (question.distractors.includes(question.answer)) errors.push(`${label} distractors: 정답이 오답에 들어 있음`);
+    if (!question.explain.includes(question.answer)) {
+      errors.push(`${label} explain: 해설에 정답 '${question.answer}'이 없음 — 카드에 정답이 반드시 있어야 함`);
+    }
+  }
+  return errors;
+}
+
+function crossCheck(loaded: LoadedPack): string[] {
+  const { pack, terms, questions } = loaded;
+  const errors: string[] = [];
+  if (pack.categories.length !== LANE_COUNT) {
+    errors.push(`[pack] categories: 분류는 정확히 ${LANE_COUNT}개여야 함 (현재 ${pack.categories.length}개)`);
+  }
+  const stageNumbers = new Set(pack.stages.map((stage) => stage.stage));
+  const seen = new Set<string>();
+  errors.push(...checkTerms(pack, terms, seen, stageNumbers), ...checkQuestions(questions, seen, stageNumbers));
+  return errors;
+}
+
+/** 팩 하나 로딩 — 형식 검사(Zod) 후 교차 검사. 문제지(questions)는 선택 */
+export function loadPack(rawPack: unknown, rawTerms: unknown, rawQuestions: unknown = []): LoadResult {
   const packResult = packSchema.safeParse(rawPack);
   const termsResult = termsSchema.safeParse(rawTerms);
+  const questionsResult = questionsSchema.safeParse(rawQuestions);
   const errors: string[] = [];
 
   if (!packResult.success) {
@@ -54,13 +80,17 @@ export function loadPack(rawPack: unknown, rawTerms: unknown): LoadResult {
     );
   }
   if (!termsResult.success) {
-    errors.push(...formatIssues(termsResult.error.issues, (path) => termLabel(rawTerms, path[0])));
+    errors.push(...formatIssues(termsResult.error.issues, (path) => itemLabel(rawTerms, path[0], "terms")));
   }
-  if (!packResult.success || !termsResult.success) return { ok: false, errors };
+  if (!questionsResult.success) {
+    errors.push(...formatIssues(questionsResult.error.issues, (path) => itemLabel(rawQuestions, path[0], "questions")));
+  }
+  if (!packResult.success || !termsResult.success || !questionsResult.success) return { ok: false, errors };
 
-  const crossErrors = crossCheck(packResult.data, termsResult.data);
+  const loaded: LoadedPack = { pack: packResult.data, terms: termsResult.data, questions: questionsResult.data };
+  const crossErrors = crossCheck(loaded);
   if (crossErrors.length > 0) return { ok: false, errors: crossErrors };
-  return { ok: true, pack: packResult.data, terms: termsResult.data };
+  return { ok: true, ...loaded };
 }
 
 export function termsForStage(terms: readonly Term[], stage: number): Term[] {

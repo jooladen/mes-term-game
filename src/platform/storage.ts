@@ -56,4 +56,8 @@ export const STORAGE_KEYS = {
   sfx: "mtg.sfx",
   bgm: "mtg.bgm",
   best: (packId: string, stage: number) => `mtg.best.${packId}.${stage}`,
+  /** 판별 최고 등급, 마지막으로 고른 팩·판 (Design dev-core-pack 6.1) */
+  grade: (packId: string, stage: number) => `mtg.grade.${packId}.${stage}`,
+  pack: "mtg.pack",
+  stage: (packId: string) => `mtg.stage.${packId}`,
 } as const;

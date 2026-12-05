@@ -1,0 +1,23 @@
+{
+  "id": "dev-core",
+  "title": "개발자 필수",
+  "version": "0.1.0",
+  "icon": "💻",
+  "brand": {
+    "title": "TERM DROP",
+    "subtitle": "개발자 필수 — 버튼·테이블·ERP 연계",
+    "tagline": "필수1 사슬 → 필수2 신호등·묶음 → 필수3 장애 진단 → 개발자 용어. 모르면 블록을 눌러 해설로 배우세요."
+  },
+  "categories": [
+    { "id": "erp", "label": "ERP", "icon": "🏢" },
+    { "id": "is", "label": "IS", "icon": "🔀" },
+    { "id": "mes-if", "label": "MES 인터페이스", "icon": "📥" },
+    { "id": "mes-floor", "label": "MES 현장", "icon": "🏭" }
+  ],
+  "stages": [
+    { "stage": 1, "title": "1판 · 필수1 사슬·규칙·고장" },
+    { "stage": 2, "title": "2판 · 필수2 신호등·묶음" },
+    { "stage": 3, "title": "3판 · 필수3 수신·송신 장애" },
+    { "stage": 4, "title": "4판 · 개발자 용어" }
+  ]
+}

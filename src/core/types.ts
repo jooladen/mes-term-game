@@ -23,6 +23,8 @@ export type Pack = {
   id: string;
   title: string;
   version: string;
+  /** 타이틀 선반에 표시할 팩 아이콘 */
+  icon?: string | undefined;
   brand?: Brand | undefined;
   categories: Category[];
   stages: StageInfo[];
@@ -35,8 +37,9 @@ export type Term = {
   nameEn: string;
   category: string;
   does: string;
-  output: string;
-  inputs: string[];
+  /** 없으면 이 용어로 관계 문제를 만들지 않고 카드에서 줄을 숨긴다 (Design dev-core-pack 3장) */
+  output?: string | undefined;
+  inputs?: string[] | undefined;
   owner: string;
   aliases: string[];
   why: string;
@@ -44,23 +47,51 @@ export type Term = {
   stage: number;
 };
 
-export const QUESTION_KINDS = ["classify", "input", "output"] as const;
+export const QUESTION_KINDS = ["classify", "input", "output", "authored"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
-export type Question = {
+/** MES 바깥까지 포함한 시스템 구분 — 배지 색으로 표시 (SAP 대신 ERP로 표기) */
+export const SYSTEMS = ["ERP", "IS", "MES"] as const;
+export type SystemTag = (typeof SYSTEMS)[number];
+
+/** 카드 흐름 그림: 수신(ERP → IS → MES) · 송신(MES ─★→ IS → ERP) */
+export const FLOWS = ["receive", "send"] as const;
+export type Flow = (typeof FLOWS)[number];
+
+/** 블록과 카드에 붙는 시스템 표시 */
+export type SystemMarks = {
+  system?: SystemTag | undefined;
+  /** ERP로 보내는 항목 → ★ */
+  toErp?: boolean | undefined;
+  flow?: Flow | undefined;
+};
+
+export type Question = SystemMarks & {
   id: string;
   kind: QuestionKind;
-  termId: string;
+  /** 이 문제의 카드 — 용어 카드 id 또는 직접 쓴 문제 id */
+  cardId: string;
   prompt: string;
   choices: string[];
   answerIndex: number;
 };
 
-/** 문제 문구 템플릿 — `{name}` 자리에 용어 이름이 들어간다 */
-export type PromptTemplates = Record<QuestionKind, string>;
+/** 직접 쓴 문제지 한 장 (`questions.json`) — 해설에 정답이 반드시 들어 있다 */
+export type AuthoredQuestion = SystemMarks & {
+  id: string;
+  stage: number;
+  prompt: string;
+  answer: string;
+  distractors: string[];
+  explain: string;
+  source: string;
+};
+
+/** 문제 문구 템플릿 — `{name}` 자리에 용어 이름이 들어간다 (직접 쓴 문제는 템플릿을 쓰지 않음) */
+export type PromptTemplates = Record<Exclude<QuestionKind, "authored">, string>;
 
 export type QuestionIssue = {
-  termId: string;
+  cardId: string;
   kind: QuestionKind;
   reason: string;
 };
@@ -97,7 +128,7 @@ export type Feedback = {
 
 export type PauseInfo = {
   reason: PauseReason;
-  termId?: string;
+  cardId?: string;
   resumeTo: "falling" | "countdown";
 };
 
@@ -113,7 +144,7 @@ export type GameState = {
   correctCount: number;
   answeredCount: number;
   speedMultiplier: number;
-  wrongTermIds: string[];
+  wrongCardIds: string[];
   feedback: Feedback | null;
   pause: PauseInfo | null;
 };

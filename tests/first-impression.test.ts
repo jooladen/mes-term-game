@@ -89,17 +89,23 @@ describe("대기 화면 블록 (attract)", () => {
 describe("오버레이 선택 (viewKeyFor)", () => {
   const idle = createGame([], createRng(1));
 
+  const base = { reviewCardId: null, titleKey: "mes-basic:1" };
+
   it("창이 작으면 무조건 안내, 시작·종료·복습 화면", () => {
-    expect(viewKeyFor({ tooSmall: true, phase: "playing", reviewTermId: null, state: idle })).toBe("tooSmall");
-    expect(viewKeyFor({ tooSmall: false, phase: "start", reviewTermId: null, state: idle })).toBe("start");
-    expect(viewKeyFor({ tooSmall: false, phase: "ended", reviewTermId: null, state: idle })).toBe("end");
-    expect(viewKeyFor({ tooSmall: false, phase: "ended", reviewTermId: "lot", state: idle })).toBe("review:lot");
+    expect(viewKeyFor({ ...base, tooSmall: true, phase: "playing", state: idle })).toBe("tooSmall");
+    expect(viewKeyFor({ ...base, tooSmall: false, phase: "ended", state: idle })).toBe("end");
+    expect(viewKeyFor({ ...base, tooSmall: false, phase: "ended", reviewCardId: "lot", state: idle })).toBe("review:lot");
   });
 
-  it("플레이 중: 낙하면 없음, 카드면 card:용어, 그 외 일시정지면 pause", () => {
-    const playing = { tooSmall: false, phase: "playing" as const, reviewTermId: null };
+  it("타이틀은 고른 팩·판이 바뀌면 열쇠가 바뀌어 다시 그려진다", () => {
+    expect(viewKeyFor({ ...base, tooSmall: false, phase: "start", state: idle })).toBe("start:mes-basic:1");
+    expect(viewKeyFor({ ...base, titleKey: "dev-core:2", tooSmall: false, phase: "start", state: idle })).toBe("start:dev-core:2");
+  });
+
+  it("플레이 중: 낙하면 없음, 카드면 card:카드, 그 외 일시정지면 pause", () => {
+    const playing = { ...base, tooSmall: false, phase: "playing" as const };
     expect(viewKeyFor({ ...playing, state: { ...idle, status: "falling" } })).toBe("none");
-    const card = { ...idle, status: "paused" as const, pause: { reason: "card" as const, termId: "bom", resumeTo: "falling" as const } };
+    const card = { ...idle, status: "paused" as const, pause: { reason: "card" as const, cardId: "bom", resumeTo: "falling" as const } };
     expect(viewKeyFor({ ...playing, state: card })).toBe("card:bom");
     const user = { ...idle, status: "paused" as const, pause: { reason: "user" as const, resumeTo: "falling" as const } };
     expect(viewKeyFor({ ...playing, state: user })).toBe("pause");

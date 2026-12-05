@@ -1,8 +1,10 @@
 import type { BuildResult } from "../question-factory";
-import type { Category, GameState, PromptTemplates, Rng, Term } from "../types";
+import type { AuthoredQuestion, Category, GameState, PromptTemplates, Rng, Term } from "../types";
 
 export type RoundInput = {
   terms: readonly Term[];
+  /** 직접 쓴 문제 (그 판의 것만). 없으면 빈 배열 */
+  authored: readonly AuthoredQuestion[];
   categories: readonly Category[];
   templates: PromptTemplates;
   rng: Rng;

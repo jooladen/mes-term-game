@@ -2,6 +2,7 @@
   "id": "mes-basic",
   "title": "MES 기본 용어",
   "version": "0.1.0",
+  "icon": "🏭",
   "brand": {
     "title": "TERM DROP",
     "subtitle": "MES 용어 낙하",

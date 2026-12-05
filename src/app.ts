@@ -1,27 +1,19 @@
 import { SoundEngine } from "./audio/sound-engine";
-import { termsForStage } from "./content-loader/load-pack";
-import { createEndSummary } from "./end-summary";
+import type { LoadedPack } from "./content-loader/load-pack";
 import { MIN_VIEWPORT } from "./core/constants";
 import { deriveEvents } from "./core/events";
 import { applyCommand, createGame, tick, type GameContext } from "./core/game-state";
 import { classicFall } from "./core/modes/classic-fall";
 import type { GameMode } from "./core/modes/game-mode";
-import type { Command, GameState, Pack, Term, Theme } from "./core/types";
+import type { Command, GameState, Theme } from "./core/types";
+import { createEndSummary } from "./end-summary";
+import { PackSession } from "./pack-session";
 import { keyToAction, type UiAction } from "./platform/input";
 import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
-import { CanvasRenderer } from "./render/canvas-renderer";
-import {
-  CONFETTI_COUNT,
-  REDUCED_MOTION_SCALE,
-  applyEvent,
-  confetti,
-  createEffects,
-  updateEffects,
-  type Effects,
-} from "./render/effects";
 import { createAttract, updateAttract, type AttractBlock } from "./render/attract";
+import { CanvasRenderer } from "./render/canvas-renderer";
+import { CONFETTI_COUNT, REDUCED_MOTION_SCALE, applyEvent, confetti, createEffects, updateEffects, type Effects } from "./render/effects";
 import { CANVAS, hitTest } from "./render/layout";
-import { categoryIcons, resolveBrand, type ResolvedBrand } from "./ui/branding";
 import { showOverlay, type EndSummary } from "./ui/dom";
 import { preloadFonts } from "./ui/fonts";
 import { Hud } from "./ui/hud";
@@ -33,7 +25,6 @@ import { applyTheme, loadTheme, toggleTheme } from "./ui/theme";
 const MAX_FRAME_MS = 100;
 /** 키를 누르고 있을 때 착지·카드 명령이 연달아 들어가지 않게 반복 입력을 막는다 */
 const NO_REPEAT_COMMANDS: ReadonlySet<Command["type"]> = new Set(["drop", "choose", "openCard"]);
-
 /** 배경음악이 흐르는 상태 — 일시정지·카드·종료에서는 멈춘다 */
 const MUSIC_STATUSES: ReadonlySet<GameState["status"]> = new Set(["countdown", "falling", "resolving"]);
 
@@ -43,72 +34,56 @@ function idleState(): GameState {
 }
 
 export type AppOptions = {
-  pack: Pack;
-  terms: Term[];
-  stage: number;
+  packs: LoadedPack[];
   storage: StoragePort;
   canvas: HTMLCanvasElement;
   overlay: HTMLElement;
   mode?: GameMode;
 };
 
-/** 레이어 조립 + 화면 흐름(시작 → 플레이 → 종료). 게임 규칙은 core가, 그리기는 render가 맡는다 */
+/** 레이어 조립 + 화면 흐름(타이틀 → 플레이 → 종료). 팩·판 선택은 PackSession, 규칙은 core, 그리기는 render */
 export class GameApp {
   private readonly renderer: CanvasRenderer;
   private readonly hud: Hud;
-  private readonly stageTerms: Term[];
-  private readonly stageTitle: string;
-  private readonly bestKey: string;
-  private readonly termById: Map<string, Term>;
+  private readonly session: PackSession;
   private readonly mode: GameMode;
   private readonly sound: SoundEngine;
   /** 움직임 줄이기 설정이면 파편·꽃가루를 줄이고 흔들림을 끈다 */
   private readonly motionScale: number;
-  private readonly brand: ResolvedBrand;
-  private readonly attractLabels: string[];
-  private attract: AttractBlock[];
 
+  private attract: AttractBlock[] = [];
   private theme: Theme;
   private phase: Phase = "start";
   private ctx: GameContext;
-  private state: GameState;
-  private prevState: GameState;
+  private state: GameState = idleState();
+  private prevState: GameState = this.state;
   private effects: Effects = createEffects();
   private summary: EndSummary | null = null;
-  private reviewTermId: string | null = null;
+  private reviewCardId: string | null = null;
   private tooSmall = false;
   private currentView = "";
   private lastFrame = 0;
 
   constructor(private readonly options: AppOptions) {
-    const { pack, terms, stage, storage, canvas } = options;
+    const { storage, canvas } = options;
     this.mode = options.mode ?? classicFall;
-    this.renderer = new CanvasRenderer(
-      canvas,
-      { classify: t("badge.classify"), input: t("badge.input"), output: t("badge.output") },
-      categoryIcons(pack.categories),
-    );
-    this.brand = resolveBrand(pack, { title: t("gameTitle"), tagline: t("start.lead") });
-    this.sound = new SoundEngine({
-      sfx: storage.get(STORAGE_KEYS.sfx) !== "off",
-      bgm: storage.get(STORAGE_KEYS.bgm) !== "off",
+    this.session = new PackSession(options.packs, storage, { title: t("gameTitle"), tagline: t("start.lead") });
+    this.renderer = new CanvasRenderer(canvas, {
+      classify: t("badge.classify"),
+      input: t("badge.input"),
+      output: t("badge.output"),
+      authored: t("badge.authored"),
     });
+    this.sound = new SoundEngine({ sfx: storage.get(STORAGE_KEYS.sfx) !== "off", bgm: storage.get(STORAGE_KEYS.bgm) !== "off" });
     this.motionScale = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? REDUCED_MOTION_SCALE : 1;
-    this.stageTerms = termsForStage(terms, stage);
-    this.attractLabels = this.stageTerms.map((term) => term.name);
-    this.attract = createAttract(this.attractLabels, Math.random);
-    this.stageTitle = pack.stages.find((item) => item.stage === stage)?.title ?? "";
-    this.bestKey = STORAGE_KEYS.best(pack.id, stage);
-    this.termById = new Map(terms.map((term) => [term.id, term]));
     this.theme = loadTheme(storage);
     this.ctx = { rng: Math.random, mode: this.mode };
-    this.state = idleState();
-    this.prevState = this.state;
-    this.hud = new Hud(this.stageTitle, {
-      onToggleTheme: () => this.toggleTheme(),
+    this.hud = new Hud("", {
+      onToggleTheme: () => (this.theme = toggleTheme(this.theme, storage)),
       onToggleSfx: () => this.toggleSound("sfx"),
       onToggleBgm: () => this.toggleSound("bgm"),
     });
+    this.applySelection();
   }
 
   private toggleSound(kind: "sfx" | "bgm"): void {
@@ -118,30 +93,35 @@ export class GameApp {
     this.options.storage.set(STORAGE_KEYS[kind], next ? "on" : "off");
   }
 
+  /** 고른 팩·판을 화면에 반영 — 칸 아이콘, 대기 블록, 제목, 글꼴 */
+  private applySelection(): void {
+    const content = this.session.content;
+    this.renderer.setChoiceIcons(content.icons);
+    this.attract = createAttract(content.attractLabels, Math.random);
+    this.hud.setStageTitle(`${content.pack.title} · ${content.stageTitle}`);
+    document.title = `${content.brand.title} · ${content.brand.subtitle}`;
+    preloadFonts([JSON.stringify(this.session.loaded), content.brand.tagline]);
+  }
+
+  private changeSelection(changed: boolean): void {
+    if (changed) this.applySelection();
+  }
+
   run(): void {
     applyTheme(this.theme);
-    document.title = `${this.brand.title} · ${this.brand.subtitle}`;
-    // Canvas 글자도 내장 글꼴로 보이도록 팩·화면 문구의 글자를 미리 내려받는다
-    preloadFonts([JSON.stringify(this.options.pack), JSON.stringify(this.stageTerms), this.brand.tagline]);
     this.bindEvents();
     this.checkViewport();
     this.lastFrame = performance.now();
     requestAnimationFrame((now) => this.frame(now));
   }
 
-  private readBest(): number {
-    return Number(this.options.storage.get(this.bestKey)) || 0;
-  }
-
-  private toggleTheme(): void {
-    this.theme = toggleTheme(this.theme, this.options.storage);
-  }
-
   private startGame(): void {
     const rng = Math.random;
+    const content = this.session.content;
     const round = this.mode.buildRound({
-      terms: this.stageTerms,
-      categories: this.options.pack.categories,
+      terms: content.terms,
+      authored: content.authored,
+      categories: content.pack.categories,
       templates: promptTemplates(),
       rng,
     });
@@ -152,12 +132,22 @@ export class GameApp {
     this.effects = createEffects();
     this.phase = "playing";
     this.summary = null;
-    this.reviewTermId = null;
+    this.reviewCardId = null;
+  }
+
+  /** 결과 화면에서 타이틀로 — 다른 팩·판을 고를 수 있게 */
+  private goTitle(): void {
+    this.phase = "start";
+    this.state = idleState();
+    this.prevState = this.state;
+    this.effects = createEffects();
+    this.summary = null;
+    this.reviewCardId = null;
   }
 
   private finishGame(): void {
-    const summary = createEndSummary(this.state, this.readBest(), this.termById);
-    if (summary.newBest) this.options.storage.set(this.bestKey, String(summary.score));
+    const summary = createEndSummary(this.state, this.session.readBest(), this.session.labels());
+    this.session.recordResult(summary.score, summary.grade);
     // 판 클리어는 이벤트로 꽃가루가 나오므로, 게임 오버 신기록일 때만 여기서 뿌린다
     if (summary.newBest && !summary.cleared) {
       this.effects = confetti(this.effects, Math.round(CONFETTI_COUNT * this.motionScale), Math.random);
@@ -170,10 +160,19 @@ export class GameApp {
     if (this.phase === "playing") this.state = applyCommand(this.state, command, this.ctx);
   }
 
+  /** 타이틀에서는 ← → 가 팩, 1~4가 판 고르기 (Design dev-core-pack 6.1) */
+  private titleCommand(command: Command): void {
+    if (command.type === "left" || command.type === "right") {
+      this.changeSelection(this.session.movePack(command.type === "left" ? -1 : 1));
+    }
+    if (command.type === "choose") this.changeSelection(this.session.selectStage(command.lane + 1));
+  }
+
   private handleUi(action: UiAction): void {
     if (this.phase === "ended") {
-      if (this.reviewTermId) this.reviewTermId = null;
+      if (this.reviewCardId) this.reviewCardId = null;
       else if (action === "start") this.startGame();
+      else if (action === "escape") this.goTitle();
       return;
     }
     if (this.phase === "start") {
@@ -188,19 +187,29 @@ export class GameApp {
   }
 
   private syncView(): void {
-    const view = viewKeyFor({ tooSmall: this.tooSmall, phase: this.phase, reviewTermId: this.reviewTermId, state: this.state });
+    const view = viewKeyFor({
+      tooSmall: this.tooSmall,
+      phase: this.phase,
+      reviewCardId: this.reviewCardId,
+      state: this.state,
+      titleKey: this.session.titleKey,
+    });
     if (view === this.currentView) return;
     this.currentView = view;
     showOverlay(
       this.options.overlay,
       buildOverlay(view, {
-        termById: this.termById,
-        categories: this.options.pack.categories,
+        cards: this.session.content.cards,
+        categories: this.session.content.pack.categories,
         summary: this.summary,
-        title: { brand: this.brand, stageTitle: this.stageTitle, best: this.readBest() },
+        title: this.session.titleInfo(),
         onStart: () => this.startGame(),
-        onReview: (termId) => (this.reviewTermId = termId),
-        onCloseReview: () => (this.reviewTermId = null),
+        onSelectPack: (index) => this.changeSelection(this.session.selectPack(index)),
+        onSelectStage: (stage) => this.changeSelection(this.session.selectStage(stage)),
+        onReview: (cardId) => (this.reviewCardId = cardId),
+        onRetry: () => this.startGame(),
+        onTitle: () => this.goTitle(),
+        onCloseReview: () => (this.reviewCardId = null),
         onCloseCard: () => this.send({ type: "closeCard" }),
         onResume: () => this.send({ type: "resume" }),
       }),
@@ -219,6 +228,10 @@ export class GameApp {
     if (this.tooSmall) return;
     if ("ui" in action) {
       this.handleUi(action.ui);
+      return;
+    }
+    if (this.phase === "start") {
+      this.titleCommand(action.command);
       return;
     }
     if (event.repeat && NO_REPEAT_COMMANDS.has(action.command.type)) return;
@@ -255,7 +268,7 @@ export class GameApp {
       if (this.state.status === "stageClear" || this.state.status === "gameOver") this.finishGame();
     }
     this.effects = updateEffects(this.effects, dt);
-    if (this.phase === "start") this.attract = updateAttract(this.attract, dt, this.attractLabels, Math.random);
+    if (this.phase === "start") this.attract = updateAttract(this.attract, dt, this.session.content.attractLabels, Math.random);
     this.sound.updateBgm(this.phase === "playing" && MUSIC_STATUSES.has(this.state.status), this.state.speedMultiplier);
     this.renderer.render({
       state: this.state,
@@ -266,7 +279,7 @@ export class GameApp {
       ...(this.phase === "start" ? { attract: this.attract } : {}),
     });
     const { sfx, bgm } = this.sound.enabled;
-    this.hud.update({ state: this.state, best: Math.max(this.readBest(), this.state.score), theme: this.theme, sfx, bgm });
+    this.hud.update({ state: this.state, best: Math.max(this.session.readBest(), this.state.score), theme: this.theme, sfx, bgm });
     this.syncView();
     requestAnimationFrame((next) => this.frame(next));
   }

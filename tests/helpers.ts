@@ -40,7 +40,7 @@ export function makeQuestion(id: string, answerIndex = 0, kind: Question["kind"]
   return {
     id,
     kind,
-    termId: `term-${id}`,
+    cardId: `term-${id}`,
     prompt: `문제 ${id}`,
     choices: ["A", "B", "C", "D"],
     answerIndex,

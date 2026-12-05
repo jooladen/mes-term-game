@@ -61,7 +61,7 @@ describe("낙하와 착지", () => {
     expect(landed.status).toBe("resolving");
     expect(landed.feedback).toMatchObject({ correct: false, chosenLane: null });
     expect(landed.floorRows).toBe(1);
-    expect(landed.wrongTermIds).toEqual(["term-a"]);
+    expect(landed.wrongCardIds).toEqual(["term-a"]);
   });
 
   it("고른 칸이 정답이면 자연 착지도 정답", () => {
@@ -140,7 +140,7 @@ describe("판정 이후 진행", () => {
     let state = started([makeQuestion("a", 0)]);
     state = finishFeedback(applyCommand(state, { type: "choose", lane: 1 }, ctx));
     state = applyCommand(state, { type: "choose", lane: 1 }, ctx);
-    expect(state.wrongTermIds).toEqual(["term-a"]);
+    expect(state.wrongCardIds).toEqual(["term-a"]);
   });
 
   it("판 종료 후 상태는 GameMode가 정한다", () => {
@@ -157,7 +157,7 @@ describe("카드와 일시정지", () => {
     const state = started([makeQuestion("a")]);
     const paused = applyCommand(state, { type: "openCard" }, ctx);
     expect(paused.status).toBe("paused");
-    expect(paused.pause).toMatchObject({ reason: "card", termId: "term-a" });
+    expect(paused.pause).toMatchObject({ reason: "card", cardId: "term-a" });
     expect(tick(paused, 5000, ctx)).toBe(paused);
     const resumed = applyCommand(paused, { type: "closeCard" }, ctx);
     expect(resumed.status).toBe("falling");
@@ -174,7 +174,7 @@ describe("카드와 일시정지", () => {
     expect(state.score).toBe(0);
     expect(state.combo).toBe(0);
     expect(state.answeredCount).toBe(1);
-    expect(state.wrongTermIds).toEqual(["term-a"]);
+    expect(state.wrongCardIds).toEqual(["term-a"]);
     expect(state.deck.map((question) => question.id)).toEqual(["a"]);
     // 다시 나온 문제는 힌트 표시가 초기화되어 정상 득점
     state = finishFeedback(state);
@@ -208,6 +208,7 @@ describe("모드 연결", () => {
   it("classicFall은 용어로 문제를 만든다", () => {
     const { questions, issues } = classicFall.buildRound({
       terms: makeTerms(5),
+      authored: [],
       categories: CATEGORIES,
       templates: TEMPLATES,
       rng: createRng(2),

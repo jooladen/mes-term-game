@@ -1,33 +1,14 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { authoredForStage } from "../src/core/authored";
 import { loadPack, termsForStage } from "../src/content-loader/load-pack";
 import { checkRelationFeasibility } from "../src/core/question-factory";
 
-// 사용법: pnpm validate:content [팩 id]  (기본 mes-basic)
-// 형식 오류 또는 관계 문제 생성 불가 용어가 있으면 exit 1
+// 사용법: pnpm validate:content [팩 id]  (생략하면 content/packs 아래 모든 팩)
+// 형식 오류(해설에 정답 없음 포함), 관계 문제 생성 불가, 문제가 하나도 없는 판이 있으면 exit 1
 
-const packId = process.argv[2] ?? "mes-basic";
-const packDir = resolve("content", "packs", packId);
-
-function readJson(file: string): unknown {
-  return JSON.parse(readFileSync(resolve(packDir, file), "utf8"));
-}
-
-const loaded = loadPack(readJson("pack.json"), readJson("terms.json"));
-if (!loaded.ok) {
-  console.error(`✗ ${packId}: 형식 오류 ${loaded.errors.length}건`);
-  loaded.errors.forEach((message) => console.error(`  ${message}`));
-  process.exit(1);
-}
-
-let warningCount = 0;
-for (const { stage, title } of loaded.pack.stages) {
-  const terms = termsForStage(loaded.terms, stage);
-  const issues = checkRelationFeasibility(terms);
-  warningCount += issues.length;
-  console.log(`${issues.length === 0 ? "✓" : "✗"} ${title}: 용어 ${terms.length}개, 관계 문제 경고 ${issues.length}건`);
-  issues.forEach((issue) => console.log(`  [${issue.termId}] ${issue.kind}: ${issue.reason}`));
-}
+const PACKS_DIR = resolve("content", "packs");
+const packIds = process.argv[2] ? [process.argv[2]] : readdirSync(PACKS_DIR).filter((name) => existsSync(resolve(PACKS_DIR, name, "pack.json")));
 
 // 내장 글꼴(Pretendard 2,350자 subset = KS X 1001) 밖의 한글은 대체 글꼴로 보인다 — 안내만, 실패는 아님
 const EUC_KR_HANGUL_FIRST = 0xb0;
@@ -41,9 +22,46 @@ for (let lead = EUC_KR_HANGUL_FIRST; lead <= EUC_KR_HANGUL_LAST; lead++) {
     covered.add(decoder.decode(new Uint8Array([lead, trail])));
   }
 }
-const allText = readFileSync(resolve(packDir, "pack.json"), "utf8") + readFileSync(resolve(packDir, "terms.json"), "utf8");
-const outside = [...new Set(allText.match(/[가-힣]/g) ?? [])].filter((char) => !covered.has(char));
-console.log(outside.length === 0 ? "✓ 글꼴: 모든 한글이 내장 글꼴 범위 안" : `ℹ 글꼴 범위 밖 한글 ${outside.length}자 (대체 글꼴로 표시): ${outside.join("")}`);
 
-if (warningCount > 0) process.exit(1);
-console.log(`✓ ${packId}: 검증 통과`);
+function readText(packId: string, file: string): string | null {
+  const path = resolve(PACKS_DIR, packId, file);
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+/** 팩 하나 검사 → 실패 건수 */
+function validatePack(packId: string): number {
+  const packText = readText(packId, "pack.json");
+  const termsText = readText(packId, "terms.json");
+  const questionsText = readText(packId, "questions.json");
+  const texts = [packText, termsText, questionsText];
+  if (packText === null) {
+    console.error(`✗ ${packId}: pack.json 없음`);
+    return 1;
+  }
+  const loaded = loadPack(JSON.parse(packText), JSON.parse(termsText ?? "[]"), JSON.parse(questionsText ?? "[]"));
+  if (!loaded.ok) {
+    console.error(`✗ ${packId}: 오류 ${loaded.errors.length}건`);
+    loaded.errors.forEach((message) => console.error(`  ${message}`));
+    return loaded.errors.length;
+  }
+
+  let failures = 0;
+  for (const { stage, title } of loaded.pack.stages) {
+    const terms = termsForStage(loaded.terms, stage);
+    const authored = authoredForStage(loaded.questions, stage);
+    const issues = checkRelationFeasibility(terms);
+    const empty = terms.length + authored.length === 0;
+    failures += issues.length + (empty ? 1 : 0);
+    const ok = issues.length === 0 && !empty;
+    console.log(`${ok ? "✓" : "✗"} [${packId}] ${title}: 용어 ${terms.length}개, 직접 쓴 문제 ${authored.length}개, 관계 문제 경고 ${issues.length}건${empty ? " — 문제가 하나도 없음" : ""}`);
+    issues.forEach((issue) => console.log(`  [${issue.cardId}] ${issue.kind}: ${issue.reason}`));
+  }
+
+  const outside = [...new Set(texts.join("").match(/[가-힣]/g) ?? [])].filter((char) => !covered.has(char));
+  console.log(outside.length === 0 ? `✓ [${packId}] 글꼴: 모든 한글이 내장 글꼴 범위 안` : `ℹ [${packId}] 글꼴 범위 밖 한글 ${outside.length}자 (대체 글꼴로 표시): ${outside.join("")}`);
+  return failures;
+}
+
+const totalFailures = packIds.reduce((sum, packId) => sum + validatePack(packId), 0);
+if (totalFailures > 0) process.exit(1);
+console.log(`✓ 팩 ${packIds.length}개 검증 통과: ${packIds.join(", ")}`);

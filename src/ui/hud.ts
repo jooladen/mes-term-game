@@ -46,14 +46,21 @@ export class Hud {
   private readonly sfxButton: HTMLButtonElement;
   private readonly bgmButton: HTMLButtonElement;
 
+  private readonly stage = requireElement("hud-stage");
+
   constructor(stageTitle: string, handlers: HudHandlers) {
-    requireElement("hud-stage").textContent = stageTitle;
+    this.stage.textContent = stageTitle;
     requireElement("hud-score-label").textContent = t("hud.score");
     requireElement("hud-best-label").textContent = t("hud.best");
     requireElement("hud-combo-label").textContent = t("hud.combo");
     this.themeButton = bindButton("theme-toggle", "hud.theme", handlers.onToggleTheme);
     this.sfxButton = bindButton("sfx-toggle", "hud.sfx", handlers.onToggleSfx);
     this.bgmButton = bindButton("bgm-toggle", "hud.bgm", handlers.onToggleBgm);
+  }
+
+  /** 타이틀에서 팩·판을 바꾸면 상단 제목도 바뀐다 */
+  setStageTitle(title: string): void {
+    this.stage.textContent = title;
   }
 
   update(view: HudView): void {
