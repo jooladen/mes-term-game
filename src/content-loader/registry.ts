@@ -1,3 +1,4 @@
+import type { Language } from "../core/types";
 import { loadPack, type LoadedPack } from "./load-pack";
 
 export type RegistryResult = { ok: true; packs: LoadedPack[] } | { ok: false; errors: string[] };
@@ -16,6 +17,12 @@ function byDir(files: Record<string, unknown>): Map<string, unknown> {
  * 팩 폴더마다 pack.json + terms.json + questions.json(선택)을 묶어 로딩한다 (Design dev-core-pack 4장).
  * 순수 함수 — 실제 파일 읽기는 bundledPackFiles(Vite)나 validate 스크립트(fs)가 맡는다.
  */
+/** 고른 언어의 팩만 (pack.lang 없으면 ko). 그 언어 팩이 하나도 없으면 전체 — 게임은 계속 (Design english-edition 1장) */
+export function packsForLanguage(packs: readonly LoadedPack[], language: Language): LoadedPack[] {
+  const matched = packs.filter((item) => (item.pack.lang ?? "ko") === language);
+  return matched.length > 0 ? matched : [...packs];
+}
+
 export function assemblePacks(
   packFiles: Record<string, unknown>,
   termFiles: Record<string, unknown>,

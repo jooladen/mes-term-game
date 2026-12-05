@@ -1,4 +1,5 @@
 import { labStepUrl } from "../core/lab-link";
+import { PREVIOUS_BUTTON_PREFIX } from "../core/node-questions";
 import type { ButtonCard } from "../core/types";
 import { button, cardRow, el, hintNote, panel } from "./dom";
 import { t } from "./i18n";
@@ -21,9 +22,9 @@ function needsList(node: ButtonCard): HTMLElement {
 }
 
 /** 사슬 한 줄 — 앞 버튼들 ─▶ [이 칸] ─▶ 다음 (Design factory-map 3장) */
-function chainLine(node: ButtonCard): HTMLElement {
-  const previous = [...new Set(node.needs.map((need) => need.giver).filter((giver) => giver.startsWith("앞 버튼: ")))].map((giver) =>
-    giver.replace("앞 버튼: ", ""),
+function chainLine(node: ButtonCard, prefix: string): HTMLElement {
+  const previous = [...new Set(node.needs.map((need) => need.giver).filter((giver) => giver.startsWith(prefix)))].map((giver) =>
+    giver.slice(prefix.length),
   );
   return el("p", "mt-3 rounded-lg bg-slate-100 px-3 py-2 text-sm leading-relaxed dark:bg-slate-800", "", [
     el("span", "text-slate-500 dark:text-slate-400", previous.length > 0 ? `${previous.join(" · ")} ─▶ ` : ""),
@@ -43,7 +44,10 @@ function labLink(url: string | null, label: string): HTMLElement[] {
 }
 
 /** 버튼 카드 — 다섯 줄(손에 쥐는 것 · 필요한 것 ← 누가 · 다음 · 조건 · 근거) + 실습장 링크 */
-export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "", lab?: string): HTMLElement {
+export type ButtonCardOptions = { lab?: string | undefined; previousPrefix?: string | undefined };
+
+export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "", options: ButtonCardOptions = {}): HTMLElement {
+  const { lab, previousPrefix = PREVIOUS_BUTTON_PREFIX } = options;
   const marks = [
     ...(node.system ? [systemChip(node.system)] : []),
     ...(node.toErp ? [el("span", "text-lg text-amber-400", "★")] : []),
@@ -53,7 +57,7 @@ export function buttonCardScreen(node: ButtonCard, onClose: () => void, note = "
   return panel([
     ...hintNote(note),
     el("div", "flex flex-wrap items-center gap-2", "", [el("h2", "text-2xl font-extrabold", `${node.icon} ${node.label}`), ...marks]),
-    chainLine(node),
+    chainLine(node, previousPrefix),
     ...(node.caution
       ? [el("p", "mt-2 rounded-lg bg-red-100 px-3 py-2 text-sm font-semibold text-red-900 dark:bg-red-900/40 dark:text-red-200", `${t("card.caution")} ${node.caution}`)]
       : []),

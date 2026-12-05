@@ -10,6 +10,7 @@
   "hud.sfx": "효과음 켜기/끄기",
   "hud.bgm": "배경음악 켜기/끄기",
   "hud.pause": "일시정지 / 계속",
+  "hud.language": "English로 보기",
   "badge.classify": "분류",
   "badge.input": "INPUT",
   "badge.output": "OUTPUT",

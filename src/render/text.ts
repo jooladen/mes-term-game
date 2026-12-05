@@ -66,6 +66,29 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   return kept;
 }
 
+/**
+ * 최대 줄 수 안에 들어가는 가장 큰 글자 크기를 고른다 (큰 크기부터).
+ * 한국어는 대부분 기본 크기에서 들어가 화면이 그대로이고, 긴 영어 문장만 작아진다 (Design english-edition 3장).
+ * 어느 크기로도 안 들어가면 가장 작은 크기로 자르고 …를 붙인다.
+ */
+export function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+  font: (px: number) => string,
+  sizes: readonly number[],
+): { lines: string[]; px: number } {
+  for (const px of sizes) {
+    ctx.font = font(px);
+    const lines = wrapText(ctx, text, maxWidth, Number.MAX_SAFE_INTEGER);
+    if (lines.length <= maxLines) return { lines, px };
+  }
+  const smallest = sizes[sizes.length - 1] ?? 12;
+  ctx.font = font(smallest);
+  return { lines: wrapText(ctx, text, maxWidth, maxLines), px: smallest };
+}
+
 export function drawCenteredLines(
   ctx: CanvasRenderingContext2D,
   lines: string[],

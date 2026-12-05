@@ -5,10 +5,15 @@ import { drawBlockMarks } from "./block-marks";
 import { SQUASH_LIFE_MS, drawEffects, type Effects } from "./effects";
 import { BLOCK_PADDING, CANVAS, FIELD_HEIGHT, LABEL_AREA_HEIGHT, LANE_WIDTH, ROW_HEIGHT, blockRect } from "./layout";
 import { PALETTES, type Palette } from "./palette";
-import { FONT_FAMILY, drawCenteredLines, wrapText } from "./text";
+import { FONT_FAMILY, drawCenteredLines, fitText } from "./text";
 
 const BLOCK_FONT_PX = 15;
 const LABEL_FONT_PX = 14;
+/** 3줄에 안 들어가면 차례로 줄여 본다 — 기본 크기에 들어가는 한국어는 그대로 (Design english-edition 3장) */
+const BLOCK_FONT_SIZES = [BLOCK_FONT_PX, 13, 12] as const;
+const LABEL_FONT_SIZES = [LABEL_FONT_PX, 12, 11] as const;
+const blockFont = (px: number): string => `800 ${px}px ${FONT_FAMILY}`;
+const labelFont = (px: number): string => `600 ${px}px ${FONT_FAMILY}`;
 const COUNTDOWN_FONT_PX = 96;
 /** "설비 모니터링의 Input은?"처럼 3줄이 되는 문구가 있어 3줄까지 허용 (블록 높이 1.4행 ≈ 63px 안에 들어감) */
 const BLOCK_MAX_LINES = 3;
@@ -192,9 +197,9 @@ export class CanvasRenderer {
         ctx.fillText(icon, x + width / 2, top + ICON_OFFSET_Y);
       }
       ctx.fillStyle = palette.labelText;
-      ctx.font = `600 ${LABEL_FONT_PX}px ${FONT_FAMILY}`;
       const textCenterY = icon ? top + height / 2 + 14 : top + height / 2 + 4;
-      drawCenteredLines(ctx, wrapText(ctx, choice, width - 12, LABEL_MAX_LINES), x + width / 2, textCenterY, LABEL_FONT_PX);
+      const fitted = fitText(ctx, choice, width - 12, LABEL_MAX_LINES, labelFont, LABEL_FONT_SIZES);
+      drawCenteredLines(ctx, fitted.lines, x + width / 2, textCenterY, fitted.px);
     }
   }
 
@@ -215,9 +220,8 @@ export class CanvasRenderer {
       ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 12);
       ctx.fill();
       ctx.fillStyle = palette.blockText;
-      ctx.font = `800 ${BLOCK_FONT_PX}px ${FONT_FAMILY}`;
-      const lines = wrapText(ctx, block.label, rect.width - 10, BLOCK_MAX_LINES);
-      drawCenteredLines(ctx, lines, rect.x + rect.width / 2, rect.y + rect.height / 2, BLOCK_FONT_PX);
+      const fitted = fitText(ctx, block.label, rect.width - 10, BLOCK_MAX_LINES, blockFont, BLOCK_FONT_SIZES);
+      drawCenteredLines(ctx, fitted.lines, rect.x + rect.width / 2, rect.y + rect.height / 2, fitted.px);
     }
     ctx.restore();
   }
@@ -250,11 +254,10 @@ export class CanvasRenderer {
     ctx.fill();
     drawBlockMarks(ctx, current.question, rect.width, this.badgeLabels[current.question.kind], palette);
     ctx.fillStyle = palette.blockText;
-    ctx.font = `800 ${BLOCK_FONT_PX}px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const lines = wrapText(ctx, current.question.prompt, rect.width - 10, BLOCK_MAX_LINES);
-    drawCenteredLines(ctx, lines, rect.width / 2, rect.height / 2 + 3, BLOCK_FONT_PX);
+    const fitted = fitText(ctx, current.question.prompt, rect.width - 10, BLOCK_MAX_LINES, blockFont, BLOCK_FONT_SIZES);
+    drawCenteredLines(ctx, fitted.lines, rect.width / 2, rect.height / 2 + 3, fitted.px);
     ctx.restore();
   }
 

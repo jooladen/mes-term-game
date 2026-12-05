@@ -11,6 +11,7 @@ export function checkMap(map: MapData, questions: readonly AuthoredQuestion[], s
   const labels = new Set(map.nodes.map((node) => node.label));
   const questionIds = new Set(questions.map((question) => question.id));
   const givers = new Set(map.givers);
+  const prefix = map.previousPrefix ?? PREVIOUS_BUTTON_PREFIX;
 
   for (const node of map.nodes) {
     const label = `[${node.id}]`;
@@ -18,7 +19,7 @@ export function checkMap(map: MapData, questions: readonly AuthoredQuestion[], s
     seen.add(node.id);
     node.questionIds.filter((id) => !questionIds.has(id)).forEach((id) => errors.push(`${label} questionIds: 없는 문제 '${id}'`));
     for (const need of node.needs) {
-      const previous = need.giver.startsWith(PREVIOUS_BUTTON_PREFIX) ? need.giver.slice(PREVIOUS_BUTTON_PREFIX.length) : null;
+      const previous = need.giver.startsWith(prefix) ? need.giver.slice(prefix.length) : null;
       if (previous === null && !givers.has(need.giver)) errors.push(`${label} needs.giver: 표준 이름이 아님 '${need.giver}'`);
       if (previous !== null && !labels.has(previous)) errors.push(`${label} needs.giver: 없는 버튼 '${previous}'`);
     }

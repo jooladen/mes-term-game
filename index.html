@@ -20,9 +20,10 @@
             class="hidden rounded-lg px-2 py-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 touch:inline-flex"
           ></button>
           <span><span id="hud-score-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-score">0</b></span>
-          <!-- 폭 360 미만(작은 휴대폰)은 판 제목 자리를 위해 최고 점수를 숨김 -->
-          <span class="max-[359px]:hidden"><span id="hud-best-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-best">0</b></span>
-          <span><span id="hud-combo-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-combo">0</b></span>
+          <!-- 휴대폰(폭 640 미만)은 판 제목 자리를 위해 최고 점수를 숨김 — 언어 버튼이 생기며 제목이 31px로 줄어든 것을 발견 -->
+          <span class="max-sm:hidden"><span id="hud-best-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-best">0</b></span>
+          <!-- 아주 작은 휴대폰(폭 360 미만)은 연속도 숨김 — 영어 "Combo"까지 들어가면 판 제목이 4px로 사라짐 -->
+          <span class="max-[359px]:hidden"><span id="hud-combo-label" class="text-slate-500 dark:text-slate-400"></span> <b id="hud-combo">0</b></span>
           <button
             id="sfx-toggle"
             type="button"
@@ -32,6 +33,12 @@
             id="bgm-toggle"
             type="button"
             class="rounded-lg px-2 py-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 data-[off=true]:opacity-40"
+          ></button>
+          <!-- 언어 전환 EN / 한 (Design english-edition 1장) -->
+          <button
+            id="lang-btn"
+            type="button"
+            class="rounded-lg px-2 py-1 font-bold bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700"
           ></button>
           <button
             id="theme-toggle"

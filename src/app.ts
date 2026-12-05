@@ -6,11 +6,12 @@ import { deriveEvents } from "./core/events";
 import { applyCommand, createGame, tick, type GameContext } from "./core/game-state";
 import { classicFall } from "./core/modes/classic-fall";
 import type { GameMode } from "./core/modes/game-mode";
-import type { Command, GameState, Question, Theme } from "./core/types";
+import type { Command, GameState, Language, Question, Theme } from "./core/types";
 import { createEndSummary } from "./end-summary";
 import { MapMode, mapResultNote, nodeTemplates, type RoundSpec } from "./map-mode";
 import { PackSession } from "./pack-session";
 import { keyToAction, type UiAction } from "./platform/input";
+import { switchLanguage } from "./platform/language";
 import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
 import { createAttract, updateAttract, type AttractBlock } from "./render/attract";
 import { CanvasRenderer } from "./render/canvas-renderer";
@@ -19,7 +20,7 @@ import { CANVAS, hitTest } from "./render/layout";
 import { showOverlay, type EndSummary } from "./ui/dom";
 import { preloadFonts } from "./ui/fonts";
 import { Hud } from "./ui/hud";
-import { promptTemplates, t } from "./ui/i18n";
+import { badgeLabels, promptTemplates, t } from "./ui/i18n";
 import { buildOverlay, viewKeyFor, type Phase } from "./ui/overlay-views";
 import { applyTheme, loadTheme, toggleTheme } from "./ui/theme";
 
@@ -35,7 +36,15 @@ function idleState(): GameState {
   return { ...createGame([], Math.random), status: "stageClear" };
 }
 
-export type AppOptions = { packs: LoadedPack[]; storage: StoragePort; canvas: HTMLCanvasElement; overlay: HTMLElement; mode?: GameMode };
+export type AppOptions = {
+  packs: LoadedPack[];
+  storage: StoragePort;
+  canvas: HTMLCanvasElement;
+  overlay: HTMLElement;
+  mode?: GameMode;
+  /** 지금 화면 언어 — HUD 버튼은 반대 언어로 바꾼다 */
+  language?: Language;
+};
 
 /** 화면 흐름: 공장 지도 → 칸 플레이 → 결과 → 지도 (연습장: 팩·판 고르기 → 플레이). 규칙은 core, 지도 진행은 MapMode */
 export class GameApp {
@@ -69,11 +78,7 @@ export class GameApp {
     this.session = new PackSession(options.packs, storage, { title: t("gameTitle"), tagline: t("start.lead") });
     this.mapMode = MapMode.from(options.packs, storage);
     this.phase = this.mapMode ? "map" : "start";
-    const badge = (kind: string): string => t(`badge.${kind}` as Parameters<typeof t>[0]);
-    this.renderer = new CanvasRenderer(canvas, {
-      classify: badge("classify"), input: badge("input"), output: badge("output"), authored: badge("authored"),
-      holds: badge("holds"), needs: badge("needs"), giver: badge("giver"), next: badge("next"),
-    });
+    this.renderer = new CanvasRenderer(canvas, badgeLabels());
     this.sound = new SoundEngine({ sfx: storage.get(STORAGE_KEYS.sfx) !== "off", bgm: storage.get(STORAGE_KEYS.bgm) !== "off" });
     this.motionScale = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? REDUCED_MOTION_SCALE : 1;
     this.theme = loadTheme(storage);
@@ -83,7 +88,8 @@ export class GameApp {
       onToggleSfx: () => this.toggleSound("sfx"),
       onToggleBgm: () => this.toggleSound("bgm"),
       onTogglePause: () => this.handleUi("togglePause"),
-    });
+      onToggleLanguage: () => switchLanguage(storage, options.language ?? "ko"),
+    }, options.language ?? "ko");
     this.applySelection();
   }
 

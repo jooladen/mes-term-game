@@ -1,4 +1,4 @@
-import type { GameState, Theme } from "../core/types";
+import type { GameState, Language, Theme } from "../core/types";
 import { t, type MessageKey } from "./i18n";
 
 export function requireElement<T extends HTMLElement>(id: string): T {
@@ -17,7 +17,12 @@ export type HudHandlers = {
   onToggleBgm: () => void;
   /** 터치 기기의 ⏸ 버튼 — 플레이 중 일시정지/계속 */
   onTogglePause: () => void;
+  /** 언어 버튼 — 저장 후 새로 고침 */
+  onToggleLanguage: () => void;
 };
+
+/** 버튼에는 "바꿀 언어"를 보여 준다 — 한국어 화면이면 EN */
+const LANGUAGE_BUTTON: Record<Language, string> = { ko: "EN", en: "한" };
 
 const PAUSE_ICON = { pause: "⏸", resume: "▶" } as const;
 
@@ -55,7 +60,7 @@ export class Hud {
 
   private readonly stage = requireElement("hud-stage");
 
-  constructor(stageTitle: string, handlers: HudHandlers) {
+  constructor(stageTitle: string, handlers: HudHandlers, language: Language = "ko") {
     this.stage.textContent = stageTitle;
     requireElement("hud-score-label").textContent = t("hud.score");
     requireElement("hud-best-label").textContent = t("hud.best");
@@ -64,6 +69,7 @@ export class Hud {
     this.sfxButton = bindButton("sfx-toggle", "hud.sfx", handlers.onToggleSfx);
     this.bgmButton = bindButton("bgm-toggle", "hud.bgm", handlers.onToggleBgm);
     this.pauseButton = bindButton("pause-btn", "hud.pause", handlers.onTogglePause);
+    bindButton("lang-btn", "hud.language", handlers.onToggleLanguage).textContent = LANGUAGE_BUTTON[language];
   }
 
   /** 타이틀에서 팩·판을 바꾸면 상단 제목도 바뀐다 */

@@ -46,6 +46,7 @@ export function overlayDeps(context: OverlayContext, actions: AppActions): Overl
     cards,
     categories,
     lab,
+    previousPrefix: mapMode?.map.previousPrefix,
     summary: context.summary,
     endTitleLabel: context.round.kind === "stage" ? t("end.title") : t("map.toMap"),
     title: session.titleInfo(),

@@ -1,0 +1,25 @@
+{
+  "id": "dev-core-en",
+  "title": "Developer Core",
+  "version": "0.1.0",
+  "icon": "💻",
+  "lang": "en",
+  "lab": "lab/index.html",
+  "brand": {
+    "title": "TERM DROP",
+    "subtitle": "Developer Core — buttons · tables · ERP links",
+    "tagline": "Core 1 chain → Core 2 status lights · bundles → Core 3 failure diagnosis → developer terms. Stuck? Tap the block for its card."
+  },
+  "categories": [
+    { "id": "erp", "label": "ERP", "icon": "🏢" },
+    { "id": "is", "label": "IS", "icon": "🔀" },
+    { "id": "mes-if", "label": "MES interface", "icon": "📥" },
+    { "id": "mes-floor", "label": "MES shop floor", "icon": "🏭" }
+  ],
+  "stages": [
+    { "stage": 1, "title": "Stage 1 · Core 1 chain · rules · failures" },
+    { "stage": 2, "title": "Stage 2 · Core 2 status lights · bundles" },
+    { "stage": 3, "title": "Stage 3 · Core 3 receive · send failures" },
+    { "stage": 4, "title": "Stage 4 · Developer terms" }
+  ]
+}

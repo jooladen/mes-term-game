@@ -1,0 +1,379 @@
+{
+  "givers": [
+    "Master data owner",
+    "ERP",
+    "Interface owner",
+    "Shop floor"
+  ],
+  "previousPrefix": "Prev button: ",
+  "laps": [
+    {
+      "lap": 1,
+      "title": "Lap 1 · Core 1 chain",
+      "nodeIds": [
+        "btn-s0",
+        "btn-master",
+        "btn-receive",
+        "btn-confirm",
+        "btn-issue",
+        "btn-start",
+        "btn-result",
+        "btn-receipt"
+      ]
+    },
+    {
+      "lap": 2,
+      "title": "Lap 2 · Core 2 three new buttons",
+      "nodeIds": [
+        "btn-s0",
+        "btn-master",
+        "btn-receive",
+        "btn-confirm",
+        "btn-issue",
+        "btn-check",
+        "btn-assign",
+        "btn-start",
+        "btn-result",
+        "btn-inspect",
+        "btn-receipt"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "btn-s0",
+      "label": "S0 Create Order",
+      "icon": "🏢",
+      "system": "ERP",
+      "holds": "MOCK_SAP_ORDER row (DELIVERED_YN = N)",
+      "needs": [
+        {
+          "item": "Order quantity",
+          "giver": "ERP",
+          "note": "In practice: planner or MRP"
+        },
+        {
+          "item": "Item (FG_ITEM)",
+          "giver": "Master data owner"
+        },
+        {
+          "item": "Order number AUFNR",
+          "giver": "ERP",
+          "note": "SAP number range"
+        }
+      ],
+      "next": "S2 Receive (rows with DELIVERED_YN = N)",
+      "can": "Always open. Quantity 1–1000",
+      "source": "mes-plus2 07-fourteen-buttons ② S0",
+      "caution": "S0 (digit zero) — not SO (sales order). It makes a production order (AUFNR)",
+      "questionIds": [
+        "s0-create",
+        "rule-aufnr",
+        "s0-not-so"
+      ]
+    },
+    {
+      "id": "btn-master",
+      "label": "S1 Master Data",
+      "icon": "📚",
+      "system": "MES",
+      "holds": "ITEM·BOM·ROUTING·EQUIPMENT·WORKER (already in the DB at start)",
+      "needs": [
+        {
+          "item": "ITEM·BOM·ROUTING (item · parts · operations)",
+          "giver": "Master data owner"
+        },
+        {
+          "item": "EQUIPMENT·WORKER list",
+          "giver": "Master data owner",
+          "note": "Seeded in this app. Who owns it varies by company"
+        }
+      ],
+      "next": "S3 Material Issue (BOM) · Equip Check · Assign Workers (ROUTING · WORKER) · S4 Chaksu (ROUTING)",
+      "can": "No button — only expands the tables (not a gate)",
+      "source": "mes-plus2 index.html S1 card · 07-fourteen-buttons ① reset",
+      "questionIds": [
+        "s1-no-button",
+        "s1-master-tables"
+      ]
+    },
+    {
+      "id": "btn-receive",
+      "label": "S2 Receive",
+      "icon": "📥",
+      "system": "IS",
+      "flow": "receive",
+      "holds": "IF_PROD_ORDER (CONFIRM_YN = N) + RECEIVE_HISTORY",
+      "needs": [
+        {
+          "item": "MOCK_SAP_ORDER (N rows)",
+          "giver": "Prev button: S0 Create Order"
+        },
+        {
+          "item": "IF_MASTER mapping (interface meta)",
+          "giver": "Interface owner"
+        }
+      ],
+      "next": "S2 Release (orders with CONFIRM_YN = N)",
+      "can": "Always open. L (locked) while running, Z if nothing to receive",
+      "source": "mes-plus2 07-fourteen-buttons ③ S2 Receive",
+      "questionIds": [
+        "s2-receive",
+        "fail-receive"
+      ]
+    },
+    {
+      "id": "btn-confirm",
+      "label": "S2 Release",
+      "icon": "📋",
+      "system": "MES",
+      "holds": "WORK_ORDER (STATUS = RELEASED)",
+      "needs": [
+        {
+          "item": "IF_PROD_ORDER (CONFIRM_YN = N)",
+          "giver": "Prev button: S2 Receive"
+        }
+      ],
+      "next": "Prep trio: Material Issue · Equip Check · Assign Workers (only when RELEASED)",
+      "can": "No work order in progress, and at least one unreleased order",
+      "source": "mes-plus2 07-fourteen-buttons ④ S2 Release",
+      "questionIds": [
+        "s2-confirm",
+        "light-confirm"
+      ]
+    },
+    {
+      "id": "btn-issue",
+      "label": "S3 Material Issue",
+      "icon": "📦",
+      "system": "MES",
+      "toErp": true,
+      "flow": "send",
+      "holds": "MAT_ISSUE (IF_FLAG = N) + warehouse (WH) − · line (LINE) +",
+      "needs": [
+        {
+          "item": "WORK_ORDER.PLAN_QTY",
+          "giver": "Prev button: S2 Release"
+        },
+        {
+          "item": "BOM.QTY_PER",
+          "giver": "Master data owner"
+        },
+        {
+          "item": "Warehouse material lot (STOCK WH)",
+          "giver": "ERP",
+          "note": "Purchase receipt — varies by company"
+        }
+      ],
+      "next": "S4 Chaksu (LOT_INPUT) · send IF-MM-001 (BWART 261)",
+      "can": "RELEASED and not issued yet. Short of stock → the whole thing is cancelled",
+      "source": "mes-plus2 07-fourteen-buttons ⑤ S3 Material Issue",
+      "questionIds": [
+        "s3-issue",
+        "mat-issue-button",
+        "rule-flag-born",
+        "bundle-issue"
+      ]
+    },
+    {
+      "id": "btn-check",
+      "label": "S3 Equip Check",
+      "icon": "🔧",
+      "system": "MES",
+      "holds": "EQUIP_CHECK (RESULT = OK) + equipment CHECKED",
+      "needs": [
+        {
+          "item": "ROUTING.EQUIP_CD (equipment list)",
+          "giver": "Master data owner"
+        }
+      ],
+      "next": "S4 Chaksu gate (prep done)",
+      "can": "RELEASED and not checked yet",
+      "source": "mes-plus2 07-fourteen-buttons ⑥ S3 Equip Check",
+      "questionIds": [
+        "s3-check"
+      ]
+    },
+    {
+      "id": "btn-assign",
+      "label": "S3 Assign Workers",
+      "icon": "👷",
+      "system": "MES",
+      "holds": "WORKER_ASSIGN (OP10/20/30 × worker)",
+      "needs": [
+        {
+          "item": "ROUTING·WORKER list",
+          "giver": "Master data owner"
+        },
+        {
+          "item": "Worker picked per operation",
+          "giver": "Shop floor",
+          "note": "Shift leader etc. — varies by company"
+        }
+      ],
+      "next": "S4 Chaksu gate · WORKER_ID in S5 Confirmation",
+      "can": "RELEASED and not assigned yet. Fails if an operation has no worker",
+      "source": "mes-plus2 07-fourteen-buttons ⑦ S3 Assign Workers",
+      "questionIds": [
+        "s3-assign"
+      ]
+    },
+    {
+      "id": "btn-start",
+      "label": "S4 Chaksu",
+      "icon": "🔥",
+      "system": "MES",
+      "holds": "PROD_LOT + LOT_INPUT + line stock − + WORK_ORDER RUNNING + first equipment RUNNING",
+      "needs": [
+        {
+          "item": "MAT_ISSUE (issue record)",
+          "giver": "Prev button: S3 Material Issue"
+        },
+        {
+          "item": "PBT · downtime · PRI",
+          "giver": "Master data owner",
+          "note": "Typed on screen in this app — varies by company"
+        },
+        {
+          "item": "First-operation equipment (ROUTING)",
+          "giver": "Master data owner"
+        }
+      ],
+      "next": "S5 OP10 Confirmation (START_QTY) · lot genealogy · KPI",
+      "can": "RELEASED and Material Issue · Equip Check · Assign Workers all done",
+      "source": "mes-plus2 07-fourteen-buttons ⑧ S4 Chaksu (start of production)",
+      "caution": "Chaksu (착수) = start of production. Kept in Korean: no single standard English word was found",
+      "questionIds": [
+        "s4-start",
+        "bundle-start-not",
+        "light-start"
+      ]
+    },
+    {
+      "id": "btn-result",
+      "label": "S5 Confirmation",
+      "icon": "⚙️",
+      "system": "MES",
+      "toErp": true,
+      "flow": "send",
+      "holds": "OPER_RESULT (in · good · defect, IF_FLAG = N)",
+      "needs": [
+        {
+          "item": "PROD_LOT.START_QTY (OP10 input)",
+          "giver": "Prev button: S4 Chaksu"
+        },
+        {
+          "item": "Good · defect quantity",
+          "giver": "Shop floor",
+          "note": "Operator entry or machine collection — varies by company"
+        },
+        {
+          "item": "WORKER_ASSIGN (worker)",
+          "giver": "Prev button: S3 Assign Workers"
+        }
+      ],
+      "next": "Next operation · S6 Inspection (OP30 GOOD_QTY) · send IF-PP-002",
+      "can": "RUNNING and only the operation whose turn it is. Good + defect = input",
+      "source": "mes-plus2 07-fourteen-buttons ⑨⑩⑪ S5 Confirmation",
+      "questionIds": [
+        "s5-result",
+        "rule-flag-sent",
+        "rule-flag-failed",
+        "light-op-order"
+      ]
+    },
+    {
+      "id": "btn-inspect",
+      "label": "S6 Inspection",
+      "icon": "🔍",
+      "system": "MES",
+      "holds": "INSPECTION + WORK_ORDER INSPECTED",
+      "needs": [
+        {
+          "item": "OP30 GOOD_QTY (quantity to inspect)",
+          "giver": "Prev button: S5 Confirmation"
+        },
+        {
+          "item": "Failed quantity",
+          "giver": "Shop floor",
+          "note": "Quality inspector"
+        }
+      ],
+      "next": "S7 Goods Receipt (PASS_QTY) · KPI GQ",
+      "can": "OPS_DONE. Failed 0 up to the inspected quantity",
+      "source": "mes-plus2 07-fourteen-buttons ⑫ S6 Inspection",
+      "questionIds": [
+        "s6-inspect",
+        "light-inspect"
+      ]
+    },
+    {
+      "id": "btn-receipt",
+      "label": "S7 Goods Receipt",
+      "icon": "📤",
+      "system": "MES",
+      "toErp": true,
+      "flow": "send",
+      "holds": "FG_RECEIPT (IF_FLAG = N) + FG warehouse + + WORK_ORDER COMPLETED",
+      "needs": [
+        {
+          "item": "INSPECTION.PASS_QTY (passed quantity)",
+          "giver": "Prev button: S6 Inspection"
+        }
+      ],
+      "next": "Send IF-PP-003 (BWART 101) · KPI · next S2 Release opens",
+      "can": "INSPECTED",
+      "source": "mes-plus2 07-fourteen-buttons ⑬ S7 Goods Receipt",
+      "questionIds": [
+        "s7-receipt",
+        "no-star",
+        "bundle-receipt",
+        "light-receipt"
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "inc-recv-missing",
+      "title": "It's in ERP but not in MES",
+      "nodeId": "btn-receive",
+      "questionIds": [
+        "diag-erp-only",
+        "recv-missing-flag",
+        "recv-missing-retry",
+        "recv-missing-fix"
+      ]
+    },
+    {
+      "id": "inc-mes-only",
+      "title": "Done in MES but not in ERP",
+      "nodeId": "btn-result",
+      "questionIds": [
+        "diag-mes-only",
+        "send-500",
+        "send-retry-count"
+      ]
+    },
+    {
+      "id": "inc-twice",
+      "title": "It went into ERP twice",
+      "nodeId": "btn-receipt",
+      "questionIds": [
+        "diag-twice",
+        "send-p-stuck",
+        "send-p-reset-risk",
+        "send-p-first"
+      ]
+    },
+    {
+      "id": "inc-disabled",
+      "title": "The button won't press",
+      "nodeId": "btn-start",
+      "questionIds": [
+        "light-why-disabled",
+        "light-released-open",
+        "light-one-order"
+      ]
+    }
+  ]
+}

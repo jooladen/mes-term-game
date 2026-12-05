@@ -48,13 +48,12 @@ function makeQuestion(node: ButtonCard, kind: Question["kind"], prompt: string, 
  * 1순위 = 이 버튼이나 뒤 버튼이 만드는 것(아직 존재하지 않으므로 확실한 오답),
  * 2순위 = 다른 칸의 나머지 재료. 이 칸의 실제 재료는 어디에도 넣지 않는다.
  */
-function needDistractorPools(node: ButtonCard, allNodes: readonly ButtonCard[]): { preferred: string[]; fallback: string[] } {
+function needDistractorPools(node: ButtonCard, allNodes: readonly ButtonCard[], prefix: string): { preferred: string[]; fallback: string[] } {
   const own = new Set(node.needs.map((need) => need.item));
   const order = new Map(allNodes.map((item, index) => [item.label, index]));
   const here = allNodes.findIndex((item) => item.id === node.id);
   const others = allNodes.filter((item) => item.id !== node.id).flatMap((item) => item.needs).filter((need) => !own.has(need.item));
-  const madeLater = (giver: string): boolean =>
-    giver.startsWith(PREVIOUS_BUTTON_PREFIX) && (order.get(giver.slice(PREVIOUS_BUTTON_PREFIX.length)) ?? -1) >= here;
+  const madeLater = (giver: string): boolean => giver.startsWith(prefix) && (order.get(giver.slice(prefix.length)) ?? -1) >= here;
   return {
     preferred: others.filter((need) => madeLater(need.giver)).map((need) => need.item),
     fallback: others.map((need) => need.item),
@@ -89,11 +88,13 @@ export function buildNodeQuestions(
   givers: readonly string[],
   templates: NodePromptTemplates,
   rng: Rng,
+  /** "앞 버튼: " — 영문 팩은 "Prev button: " (map.previousPrefix) */
+  previousPrefix: string = PREVIOUS_BUTTON_PREFIX,
 ): Question[] {
   const others = allNodes.filter((other) => other.id !== node.id);
   const [need] = pickDistinct(node.needs, 1, rng);
   const [giverNeed] = pickDistinct(node.needs, 1, rng);
-  const pools = needDistractorPools(node, allNodes);
+  const pools = needDistractorPools(node, allNodes, previousPrefix);
   const vars = { label: node.label };
   const built = [
     makeQuestion(node, "holds", fill(templates.holds, vars), node.holds, pickDistractors(node.holds, others.map((other) => other.holds), [], rng), rng),

@@ -1,0 +1,594 @@
+[
+  {
+    "id": "production-plan",
+    "name": "Production Plan",
+    "nameEn": "KR: 생산계획",
+    "category": "production",
+    "does": "Decides what to make, when and how much, per period. Often MES takes the ERP plan and details it down to the shop floor",
+    "output": "Production quantity and schedule per item",
+    "inputs": [
+      "Sales order information",
+      "Inventory status"
+    ],
+    "owner": "Production control",
+    "aliases": [
+      "production schedule",
+      "MPS"
+    ],
+    "why": "Without it there is no basis for work orders, and the floor builds by gut feeling day to day",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "work-order",
+    "name": "Work Order",
+    "nameEn": "KR: 작업지시",
+    "category": "production",
+    "does": "The order sent to the floor: what to make, at which operation, how many, by when",
+    "output": "Work order sheet",
+    "inputs": [
+      "Production plan",
+      "BOM",
+      "Routing"
+    ],
+    "owner": "Production control → received by floor operators",
+    "aliases": [
+      "WO",
+      "job order (ISA-95 Part 3)",
+      "jakji (작지)"
+    ],
+    "why": "Without it the floor doesn't know what to build, and results · lots · inputs lose the number that ties them together",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "bom",
+    "name": "BOM",
+    "nameEn": "KR: BOM (자재명세서)",
+    "category": "production",
+    "does": "The list of materials and quantities needed to make one product",
+    "output": "Materials and quantities per item",
+    "inputs": [
+      "Item information"
+    ],
+    "owner": "Design · production engineering (kept in ERP/PLM, used by MES)",
+    "aliases": [
+      "bill of materials",
+      "parts list"
+    ],
+    "why": "Without it you can't calculate the materials a work order needs, and issue · consumption quantities go wrong",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "routing",
+    "name": "Routing",
+    "nameEn": "KR: 라우팅",
+    "category": "production",
+    "does": "Defines the sequence of operations a product goes through, with the work center and standard time for each",
+    "output": "Op sequence · work centers · std times",
+    "inputs": [
+      "Item information",
+      "Operation information"
+    ],
+    "owner": "Production engineering",
+    "aliases": [
+      "operation sequence",
+      "process route"
+    ],
+    "why": "Without it a work order can't be split into operations, and results can't be collected per operation",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "production-result",
+    "name": "Production Result",
+    "nameEn": "KR: 생산실적",
+    "category": "production",
+    "does": "Records the good and defective quantities actually made against the work order, and the work time",
+    "output": "Good · defect quantity and work-time record",
+    "inputs": [
+      "Work order sheet",
+      "Operator result entry"
+    ],
+    "owner": "Floor operators (or automatic machine collection)",
+    "aliases": [
+      "production confirmation",
+      "siljeok (실적)"
+    ],
+    "why": "Without it there is no raw data for progress against plan, inventory, cost or equipment efficiency",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "lot",
+    "name": "Lot",
+    "nameEn": "KR: LOT",
+    "category": "production",
+    "does": "A number put on a group of items made or received together under the same conditions",
+    "output": "Lot number",
+    "inputs": [
+      "Work order sheet",
+      "Receiving record"
+    ],
+    "owner": "MES numbers it automatically by rule",
+    "aliases": [
+      "batch"
+    ],
+    "why": "Without it, when a defect appears you can't trace which material, machine or operator it came from",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "dispatching",
+    "name": "Dispatching",
+    "nameEn": "KR: 디스패칭",
+    "category": "production",
+    "does": "Decides which machine and operator get each work order, and in what order",
+    "output": "Job assignment list",
+    "inputs": [
+      "Work order sheet",
+      "Equipment run status"
+    ],
+    "owner": "Floor supervisor (shift / team leader) or MES rules",
+    "aliases": [
+      "job assignment"
+    ],
+    "why": "Without it one machine sits idle while work piles up in front of another",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "material-consumption",
+    "name": "Material Consumption",
+    "nameEn": "KR: 자재투입",
+    "category": "production",
+    "does": "Records that material on the line was actually put into an operation (different from issue, which moves it from the warehouse to the line)",
+    "output": "Material consumption record",
+    "inputs": [
+      "Work order sheet",
+      "Lot number",
+      "Material issue record"
+    ],
+    "owner": "Floor operators (barcode scan etc.)",
+    "aliases": [
+      "tuip (투입)"
+    ],
+    "why": "Without it the link between material lots and products breaks, and traceability collapses",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "traceability",
+    "name": "Traceability",
+    "nameEn": "KR: 추적성",
+    "category": "production",
+    "does": "Follows how lots are linked from finished product back to raw material (or the other way)",
+    "output": "Lot history (genealogy)",
+    "inputs": [
+      "Lot number",
+      "Material consumption record",
+      "Production result"
+    ],
+    "owner": "Built automatically by MES; looked up by quality and customer-response staff",
+    "aliases": [
+      "genealogy",
+      "lot tracking"
+    ],
+    "why": "Without it, a recall or customer claim can't be narrowed down, so everything gets recalled",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "incoming-inspection",
+    "name": "Incoming Inspection",
+    "nameEn": "KR: 수입검사",
+    "category": "quality",
+    "does": "Checks at receiving whether supplier material meets the standard",
+    "output": "Incoming inspection report",
+    "inputs": [
+      "Receiving record",
+      "Inspection standard"
+    ],
+    "owner": "Quality (incoming inspection)",
+    "aliases": [
+      "IQC",
+      "receiving inspection"
+    ],
+    "why": "Without it bad material goes straight onto the line and turns into bad products",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "process-inspection",
+    "name": "In-Process Inspection",
+    "nameEn": "KR: 공정검사",
+    "category": "quality",
+    "does": "Checks quality at each operation during production",
+    "output": "In-process inspection result",
+    "inputs": [
+      "Production result",
+      "Inspection standard"
+    ],
+    "owner": "Quality, or floor operators (self-inspection)",
+    "aliases": [
+      "IPQC",
+      "in-line inspection"
+    ],
+    "why": "Without it an early defect flows to the end and costs more to fix",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "outgoing-inspection",
+    "name": "Outgoing Inspection",
+    "nameEn": "KR: 출하검사",
+    "category": "quality",
+    "does": "Final check that finished products meet the standard just before they go to the customer",
+    "output": "Outgoing inspection report",
+    "inputs": [
+      "Finished goods receipt record",
+      "Inspection standard"
+    ],
+    "owner": "Quality (outgoing inspection)",
+    "aliases": [
+      "OQC",
+      "final inspection"
+    ],
+    "why": "Without it defects reach the customer, causing claims and lost trust",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "inspection-standard",
+    "name": "Inspection Standard",
+    "nameEn": "KR: 검사기준서",
+    "category": "quality",
+    "does": "Document stating what to inspect, how, how many, and the pass criteria",
+    "output": "Inspection items · methods · criteria",
+    "inputs": [
+      "Product specification",
+      "Customer requirements"
+    ],
+    "owner": "Quality",
+    "aliases": [
+      "inspection spec"
+    ],
+    "why": "Without it each inspector uses a different standard, so the same item passes for one and fails for another",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "nonconformance",
+    "name": "Nonconformance Handling",
+    "nameEn": "KR: 부적합 처리",
+    "category": "quality",
+    "does": "Records items outside the standard and decides scrap, rework or concession",
+    "output": "Nonconformance report (NCR)",
+    "inputs": [
+      "In-process inspection result",
+      "Incoming inspection report",
+      "Outgoing inspection report"
+    ],
+    "owner": "Quality (decision with related departments)",
+    "aliases": [
+      "NCR",
+      "defect handling"
+    ],
+    "why": "Without it bad items mix with good ones, and there is no record of why the same defect repeats",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "spc",
+    "name": "SPC",
+    "nameEn": "KR: SPC (통계적 공정관리)",
+    "category": "quality",
+    "does": "Tracks measurements statistically to catch drift before the process makes defects",
+    "output": "Control chart",
+    "inputs": [
+      "Measurement data",
+      "Inspection standard"
+    ],
+    "owner": "Quality",
+    "aliases": [
+      "statistical process control"
+    ],
+    "why": "Without it you only learn after defects appear, and can only react",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "corrective-action",
+    "name": "Corrective Action",
+    "nameEn": "KR: 시정조치",
+    "category": "quality",
+    "does": "Finds the root cause of a nonconformance and fixes it so it doesn't happen again",
+    "output": "Corrective action report",
+    "inputs": [
+      "Nonconformance report (NCR)"
+    ],
+    "owner": "Led by quality, carried out by the responsible department",
+    "aliases": [
+      "CAPA",
+      "8D report"
+    ],
+    "why": "Without it the same defect gets handled every time while the cause stays",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "equipment-master",
+    "name": "Equipment Master",
+    "nameEn": "KR: 설비 마스터",
+    "category": "maintenance",
+    "does": "Registers the basic data of each machine: number, specs, location, owner",
+    "output": "Equipment information",
+    "inputs": [
+      "Equipment purchase · installation info"
+    ],
+    "owner": "Maintenance",
+    "aliases": [
+      "equipment register"
+    ],
+    "why": "Without it maintenance plans, run-data collection and linking results to machines all lose their reference",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "preventive-maintenance",
+    "name": "Preventive Maintenance",
+    "nameEn": "KR: 예방보전",
+    "category": "maintenance",
+    "does": "Checks and replaces parts on a set interval or usage, before breakdowns",
+    "output": "Preventive maintenance plan",
+    "inputs": [
+      "Equipment information",
+      "Maintenance interval rules"
+    ],
+    "owner": "Maintenance",
+    "aliases": [
+      "PM"
+    ],
+    "why": "Without it you fix things only after they break, and unplanned line stops increase",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "breakdown-maintenance",
+    "name": "Breakdown Maintenance",
+    "nameEn": "KR: 고장보전",
+    "category": "maintenance",
+    "does": "Repairs broken machines and records the cause and action",
+    "output": "Breakdown repair history",
+    "inputs": [
+      "Breakdown report",
+      "Equipment information"
+    ],
+    "owner": "Maintenance (reported by floor operators)",
+    "aliases": [
+      "BM",
+      "corrective maintenance"
+    ],
+    "why": "Without it repeated breakdowns go unnoticed, and there is no basis for improving preventive intervals",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "downtime",
+    "name": "Downtime Management",
+    "nameEn": "KR: 비가동 관리",
+    "category": "maintenance",
+    "does": "Records how long a machine stopped and why (breakdown, waiting for material, changeover …)",
+    "output": "Downtime record",
+    "inputs": [
+      "Equipment run status",
+      "Downtime reason entry"
+    ],
+    "owner": "Operator entry + automatic machine collection",
+    "aliases": [
+      "downtime",
+      "stop time"
+    ],
+    "why": "Without it you don't know why machines ran less, so you can't choose what to improve",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "equipment-monitoring",
+    "name": "Equipment Monitoring",
+    "nameEn": "KR: 설비 모니터링",
+    "category": "maintenance",
+    "does": "Reads machine signals and shows run · stop · alarm status in real time",
+    "output": "Equipment run status",
+    "inputs": [
+      "Equipment signals (PLC)"
+    ],
+    "owner": "Collected automatically by MES linked to machines",
+    "aliases": [
+      "machine status collection"
+    ],
+    "why": "Without it people must walk around to check, and downtime gets under-recorded",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "oee",
+    "name": "OEE",
+    "nameEn": "KR: 설비종합효율",
+    "category": "maintenance",
+    "does": "Availability × performance × quality: shows what % of theoretical capacity a machine delivered",
+    "output": "Equipment effectiveness %",
+    "inputs": [
+      "Downtime record",
+      "Production result",
+      "In-process inspection result"
+    ],
+    "owner": "Maintenance · production control (calculated by MES)",
+    "aliases": [
+      "overall equipment effectiveness"
+    ],
+    "why": "Without it you can't compare in one number whether losses come from stops, slow speed or defects",
+    "source": "ISO 22400 KPI. Classed as maintenance per shop-floor practice — ISA-95 may treat it as performance analysis (production) (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "daily-inspection",
+    "name": "Daily Equipment Check",
+    "nameEn": "KR: 일상점검",
+    "category": "maintenance",
+    "does": "Before starting work, the operator checks the machine against a check sheet",
+    "output": "Check result",
+    "inputs": [
+      "Check sheet",
+      "Equipment information"
+    ],
+    "owner": "Floor operators",
+    "aliases": [
+      "autonomous maintenance check",
+      "pre-shift check"
+    ],
+    "why": "Without it small warning signs are missed and grow into big breakdowns",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "receiving",
+    "name": "Receiving",
+    "nameEn": "KR: 입고",
+    "category": "inventory",
+    "does": "Checks the quantity of supplier material and registers it as warehouse stock",
+    "output": "Receiving record",
+    "inputs": [
+      "Purchase order information",
+      "Delivered material"
+    ],
+    "owner": "Materials · warehouse",
+    "aliases": [
+      "material receipt",
+      "ipgo (입고)"
+    ],
+    "why": "Without it system stock and real stock disagree, and incoming inspection and lot numbering have no starting point",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "material-issue",
+    "name": "Material Issue",
+    "nameEn": "KR: 자재불출",
+    "category": "inventory",
+    "does": "Sends the material a work order needs from the warehouse to the production line",
+    "output": "Material issue record",
+    "inputs": [
+      "Work order sheet",
+      "Inventory status"
+    ],
+    "owner": "Warehouse",
+    "aliases": [
+      "goods issue",
+      "bulchul (불출)"
+    ],
+    "why": "Without it the line runs short and stops, or nobody knows where warehouse stock went",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "inventory-status",
+    "name": "Inventory Status",
+    "nameEn": "KR: 재고현황",
+    "category": "inventory",
+    "does": "Shows what is where right now, and how many, per warehouse and line",
+    "output": "Item quantity by location",
+    "inputs": [
+      "Receiving record",
+      "Material issue record",
+      "Finished goods receipt record",
+      "Shipping record"
+    ],
+    "owner": "Totalled automatically by MES · ERP from in/out records",
+    "aliases": [
+      "stock inquiry"
+    ],
+    "why": "Without it planning, issuing and shipping decisions are all guesswork",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "fifo",
+    "name": "FIFO",
+    "nameEn": "KR: 선입선출",
+    "category": "inventory",
+    "does": "Sets the issue order so the lot that came in first goes out first",
+    "output": "Issue order (oldest first)",
+    "inputs": [
+      "Lot number",
+      "Receiving record"
+    ],
+    "owner": "Warehouse (MES suggests or enforces the order)",
+    "aliases": [
+      "first in, first out"
+    ],
+    "why": "Without it old material stays in the warehouse and expires or degrades",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "finished-goods-receipt",
+    "name": "Finished Goods Receipt",
+    "nameEn": "KR: 제품입고",
+    "category": "inventory",
+    "does": "Puts finished, inspected products into warehouse stock",
+    "output": "Finished goods receipt record",
+    "inputs": [
+      "Production result",
+      "In-process inspection result"
+    ],
+    "owner": "Floor → warehouse",
+    "aliases": [
+      "production receipt",
+      "FG receipt"
+    ],
+    "why": "Without it products made don't show up in stock, so you don't know what can be shipped",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "shipping",
+    "name": "Shipping",
+    "nameEn": "KR: 출하",
+    "category": "inventory",
+    "does": "Sends inspected products to the customer according to the shipping instruction",
+    "output": "Shipping record",
+    "inputs": [
+      "Shipping instruction",
+      "Outgoing inspection report"
+    ],
+    "owner": "Logistics · shipping",
+    "aliases": [
+      "product dispatch"
+    ],
+    "why": "Without it there is no record of what went to which customer when, so tracing and billing fail",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  },
+  {
+    "id": "stocktaking",
+    "name": "Stocktaking",
+    "nameEn": "KR: 재고실사",
+    "category": "inventory",
+    "does": "Counts the real stock, checks it against the system and adjusts the difference",
+    "output": "Stock difference record",
+    "inputs": [
+      "Inventory status",
+      "Physical count"
+    ],
+    "owner": "Warehouse (adjustments approved by a manager)",
+    "aliases": [
+      "physical inventory",
+      "cycle count"
+    ],
+    "why": "Without it system stock can't be trusted and every plan wobbles",
+    "source": "ISA-95 four operations areas + common MES practice (Ally draft · Jun to confirm)",
+    "stage": 1
+  }
+]

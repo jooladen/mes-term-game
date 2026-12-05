@@ -1,0 +1,19 @@
+{
+  "id": "mes-basic-en",
+  "title": "MES Basics",
+  "version": "0.1.0",
+  "icon": "🏭",
+  "lang": "en",
+  "brand": {
+    "title": "TERM DROP",
+    "subtitle": "MES Term Drop",
+    "tagline": "Drop each falling term into the right lane! Stuck? Tap the block to learn from its card."
+  },
+  "categories": [
+    { "id": "production", "label": "Production", "icon": "⚙️" },
+    { "id": "quality", "label": "Quality", "icon": "🔍" },
+    { "id": "maintenance", "label": "Maintenance", "icon": "🔧" },
+    { "id": "inventory", "label": "Inventory", "icon": "📦" }
+  ],
+  "stages": [{ "stage": 1, "title": "Stage 1 · 30 core terms" }]
+}

@@ -45,6 +45,8 @@ export type OverlayDeps = TitleHandlers &
     categories: readonly Category[];
     /** 지금 카드 묶음 팩의 실습장 주소 (없으면 링크 없음) */
     lab?: string | undefined;
+    /** 지도 "누가"의 앞 버튼 접두어 (팩 언어별) */
+    previousPrefix?: string | undefined;
     summary: EndSummary | null;
     endTitleLabel: string;
     title: TitleInfo;
@@ -63,7 +65,7 @@ export type OverlayDeps = TitleHandlers &
 function cardView(card: Card | undefined, deps: OverlayDeps, onClose: () => void, note: string): HTMLElement | null {
   if (!card) return null;
   if (card.kind === "term") return cardScreen(card.term, deps.categories, onClose, note);
-  if (card.kind === "button") return buttonCardScreen(card.node, onClose, note, deps.lab);
+  if (card.kind === "button") return buttonCardScreen(card.node, onClose, note, { lab: deps.lab, previousPrefix: deps.previousPrefix });
   return questionCardScreen(card.question, onClose, note);
 }
 

@@ -28,6 +28,8 @@ export type Pack = {
   brand?: Brand | undefined;
   /** 실습장(시뮬레이터) 주소 — 있으면 카드 이름 대조 + 버튼 카드 링크 */
   lab?: string | undefined;
+  /** 팩 언어 (없으면 ko) */
+  lang?: Language | undefined;
   categories: Category[];
   stages: StageInfo[];
 };
@@ -124,7 +126,12 @@ export type Incident = { id: string; title: string; nodeId: string; questionIds:
 
 export type MapLap = { lap: number; title: string; nodeIds: string[] };
 
-export type MapData = { givers: string[]; laps: MapLap[]; nodes: ButtonCard[]; incidents: Incident[] };
+/** 지도 "누가"의 앞 버튼 접두어 — 팩 언어마다 다름 (기본 "앞 버튼: ", Design english-edition 1장) */
+export type MapData = { givers: string[]; laps: MapLap[]; nodes: ButtonCard[]; incidents: Incident[]; previousPrefix?: string | undefined };
+
+/** 화면·팩 언어 (Design english-edition 1장) */
+export const LANGUAGES = ["ko", "en"] as const;
+export type Language = (typeof LANGUAGES)[number];
 
 export type QuestionIssue = {
   cardId: string;

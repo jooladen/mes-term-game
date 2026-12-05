@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { FLOWS, SYSTEMS } from "../core/types";
+import { FLOWS, LANGUAGES, SYSTEMS } from "../core/types";
 
 const nonEmpty = z.string().trim().min(1);
 
@@ -19,6 +19,7 @@ export const packSchema = z.object({
   brand: brandSchema.optional(),
   /** 실습장(시뮬레이터) 주소 — public/ 기준 (Design simulator-link 1장) */
   lab: nonEmpty.optional(),
+  lang: z.enum(LANGUAGES).optional(),
   categories: z.array(categorySchema),
   stages: z.array(z.object({ stage: z.number().int().positive(), title: nonEmpty })).min(1),
 });
@@ -83,4 +84,6 @@ export const mapSchema = z.object({
   laps: z.array(z.object({ lap: z.number().int().positive(), title: nonEmpty, nodeIds: z.array(nonEmpty).min(1) })).min(1),
   nodes: z.array(buttonCardSchema).min(1),
   incidents: z.array(z.object({ id: nonEmpty, title: nonEmpty, nodeId: nonEmpty, questionIds: z.array(nonEmpty).min(1) })).default([]),
+  // 끝 공백까지 접두어의 일부 ("Prev button: ") — trim하면 버튼 이름 앞에 공백이 남는다
+  previousPrefix: z.string().min(1).optional(),
 });

@@ -1,0 +1,784 @@
+[
+  {
+    "id": "s0-create",
+    "stage": 1,
+    "prompt": "S0 Create Order → table?",
+    "answer": "MOCK_SAP_ORDER",
+    "distractors": [
+      "IF_PROD_ORDER",
+      "WORK_ORDER",
+      "MAT_ISSUE"
+    ],
+    "explain": "S0 Create Order adds a row to MOCK_SAP_ORDER, a stand-in for the ERP order. It is where the chain starts.",
+    "system": "ERP",
+    "flow": "receive",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "s2-receive",
+    "stage": 1,
+    "prompt": "S2 Receive → table?",
+    "answer": "IF_PROD_ORDER",
+    "distractors": [
+      "MOCK_SAP_ORDER",
+      "WORK_ORDER",
+      "OPER_RESULT"
+    ],
+    "explain": "S2 Receive takes the ERP order and puts it into IF_PROD_ORDER (the inbound interface table).",
+    "system": "MES",
+    "flow": "receive",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "s2-confirm",
+    "stage": 1,
+    "prompt": "S2 Release → table?",
+    "answer": "WORK_ORDER",
+    "distractors": [
+      "IF_PROD_ORDER",
+      "PROD_LOT",
+      "FG_RECEIPT"
+    ],
+    "explain": "S2 Release turns the received order into a work order in WORK_ORDER.",
+    "system": "MES",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "s3-issue",
+    "stage": 1,
+    "prompt": "S3 Material Issue → table?",
+    "answer": "MAT_ISSUE",
+    "distractors": [
+      "LOT_INPUT",
+      "FG_RECEIPT",
+      "OPER_RESULT"
+    ],
+    "explain": "S3 Material Issue writes to MAT_ISSUE and ★ sends it to ERP.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "s4-start",
+    "stage": 1,
+    "prompt": "S4 Chaksu → table?",
+    "answer": "PROD_LOT + LOT_INPUT",
+    "distractors": [
+      "MAT_ISSUE",
+      "OPER_RESULT",
+      "WORK_ORDER"
+    ],
+    "explain": "S4 Chaksu (start of production) creates two tables together: PROD_LOT + LOT_INPUT.",
+    "system": "MES",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "s5-result",
+    "stage": 1,
+    "prompt": "S5 Confirmation → table?",
+    "answer": "OPER_RESULT",
+    "distractors": [
+      "FG_RECEIPT",
+      "LOT_INPUT",
+      "MAT_ISSUE"
+    ],
+    "explain": "S5 Confirmation writes to OPER_RESULT and ★ sends it to ERP.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "s7-receipt",
+    "stage": 1,
+    "prompt": "S7 Goods Receipt → table?",
+    "answer": "FG_RECEIPT",
+    "distractors": [
+      "OPER_RESULT",
+      "MAT_ISSUE",
+      "WORK_ORDER"
+    ],
+    "explain": "S7 Goods Receipt writes to FG_RECEIPT and ★ sends it to ERP.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "mat-issue-button",
+    "stage": 1,
+    "prompt": "Which button makes MAT_ISSUE?",
+    "answer": "S3 Material Issue",
+    "distractors": [
+      "S4 Chaksu",
+      "S5 Confirmation",
+      "S7 Goods Receipt"
+    ],
+    "explain": "MAT_ISSUE is made by the S3 Material Issue button. It is one of the three ★ tables sent to ERP.",
+    "system": "MES",
+    "toErp": true,
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "no-star",
+    "stage": 1,
+    "prompt": "Not ★ (not sent to ERP)?",
+    "answer": "WORK_ORDER",
+    "distractors": [
+      "MAT_ISSUE",
+      "OPER_RESULT",
+      "FG_RECEIPT"
+    ],
+    "explain": "Only three are ★: MAT_ISSUE · OPER_RESULT · FG_RECEIPT. WORK_ORDER is used only inside MES.",
+    "system": "MES",
+    "source": "Core 1 ① chain"
+  },
+  {
+    "id": "rule-aufnr",
+    "stage": 1,
+    "prompt": "Number that follows to the end?",
+    "answer": "AUFNR",
+    "distractors": [
+      "IF_FLAG",
+      "PROD_LOT",
+      "BAT batch number"
+    ],
+    "explain": "One AUFNR (ERP order number, SAP field name) follows the order to the end. Born in ERP, it passes through MES and pairs the results when they return to ERP.",
+    "system": "ERP",
+    "source": "Core 1 ② rule 1"
+  },
+  {
+    "id": "s0-not-so",
+    "stage": 1,
+    "prompt": "S0 = SO (sales order)?",
+    "answer": "No — production order",
+    "distractors": [
+      "Yes — sales order",
+      "Purchase order",
+      "Delivery order"
+    ],
+    "explain": "No — production order. S0 is the digit zero (this app's step number), and it creates a production order (AUFNR). SO (Sales Order) is an SAP sales document — a different thing.",
+    "system": "ERP",
+    "source": "mes-plus2 index.html S0 card"
+  },
+  {
+    "id": "s1-no-button",
+    "stage": 1,
+    "prompt": "Button on S1 Master Data?",
+    "answer": "None (expand tables only)",
+    "distractors": [
+      "Check button",
+      "Save button",
+      "Release button"
+    ],
+    "explain": "None (expand tables only): master data is already in the DB at start, and the original app's S1 just expands the ITEM·BOM·ROUTING·EQUIPMENT·WORKER tables (not a gate).",
+    "system": "MES",
+    "source": "mes-plus2 index.html S1 card"
+  },
+  {
+    "id": "s1-master-tables",
+    "stage": 1,
+    "prompt": "Button that reads BOM?",
+    "answer": "S3 Material Issue",
+    "distractors": [
+      "S2 Receive",
+      "S6 Inspection",
+      "S7 Goods Receipt"
+    ],
+    "explain": "BOM (which parts, how many) is read by S3 Material Issue. Required qty = WORK_ORDER.PLAN_QTY × BOM.QTY_PER.",
+    "system": "MES",
+    "source": "mes-plus2 07-fourteen-buttons ⑤ Material Issue"
+  },
+  {
+    "id": "rule-flag-born",
+    "stage": 1,
+    "prompt": "IF_FLAG when the ★ three are born?",
+    "answer": "N",
+    "distractors": [
+      "Y",
+      "E",
+      "P"
+    ],
+    "explain": "The ★ three are born with IF_FLAG = N and become Y when sent. On failure they become E, and a rerun makes them Y.",
+    "system": "MES",
+    "toErp": true,
+    "source": "Core 1 ② rule 2"
+  },
+  {
+    "id": "rule-flag-sent",
+    "stage": 1,
+    "prompt": "Send succeeds → IF_FLAG?",
+    "answer": "Y",
+    "distractors": [
+      "N",
+      "E",
+      "P"
+    ],
+    "explain": "Sending a row born as N sets IF_FLAG = Y.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 1 ② rule 2"
+  },
+  {
+    "id": "rule-flag-failed",
+    "stage": 1,
+    "prompt": "Send fails → IF_FLAG?",
+    "answer": "E",
+    "distractors": [
+      "N",
+      "Y",
+      "P"
+    ],
+    "explain": "If sending fails, IF_FLAG = E; a rerun makes it Y.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 1 ② rule 2"
+  },
+  {
+    "id": "rule-no-delete",
+    "stage": 1,
+    "prompt": "Rule when fixing data?",
+    "answer": "Don't delete — change the status",
+    "distractors": [
+      "Delete and insert again",
+      "Receive again from ERP",
+      "Log it, then delete"
+    ],
+    "explain": "Don't delete — change the status. That keeps tracking and resending possible.",
+    "system": "MES",
+    "source": "Core 1 ② rule 3"
+  },
+  {
+    "id": "fail-receive",
+    "stage": 1,
+    "prompt": "ERP says sent, but MES has nothing?",
+    "answer": "Missed receive",
+    "distractors": [
+      "Send failure",
+      "Stuck at P",
+      "Duplicate send"
+    ],
+    "explain": "Missed receive: a receive-side failure where ERP says \"sent\" but MES has no order.",
+    "system": "IS",
+    "flow": "receive",
+    "source": "Core 1 ③ where it breaks"
+  },
+  {
+    "id": "fail-send",
+    "stage": 1,
+    "prompt": "IF_FLAG stuck at E or P?",
+    "answer": "Send failure",
+    "distractors": [
+      "Receive failure",
+      "Release failure",
+      "Chaksu failure"
+    ],
+    "explain": "Send failure: IF_FLAG stopped at E (failed) or P (sending).",
+    "system": "MES",
+    "flow": "send",
+    "source": "Core 1 ③ where it breaks"
+  },
+  {
+    "id": "s3-check",
+    "stage": 2,
+    "prompt": "S3 Equip Check → table?",
+    "answer": "EQUIP_CHECK",
+    "distractors": [
+      "WORKER_ASSIGN",
+      "INSPECTION",
+      "MAT_ISSUE"
+    ],
+    "explain": "A button added in Core 2: S3 Equip Check writes to EQUIP_CHECK.",
+    "system": "MES",
+    "source": "Core 2 ① missing buttons"
+  },
+  {
+    "id": "s3-assign",
+    "stage": 2,
+    "prompt": "S3 Assign Workers → table?",
+    "answer": "WORKER_ASSIGN",
+    "distractors": [
+      "EQUIP_CHECK",
+      "LOT_INPUT",
+      "INSPECTION"
+    ],
+    "explain": "A button added in Core 2: S3 Assign Workers writes to WORKER_ASSIGN.",
+    "system": "MES",
+    "source": "Core 2 ① missing buttons"
+  },
+  {
+    "id": "s6-inspect",
+    "stage": 2,
+    "prompt": "S6 Inspection → table?",
+    "answer": "INSPECTION",
+    "distractors": [
+      "EQUIP_CHECK",
+      "OPER_RESULT",
+      "FG_RECEIPT"
+    ],
+    "explain": "A button added in Core 2: S6 Inspection writes to INSPECTION.",
+    "system": "MES",
+    "source": "Core 2 ① missing buttons"
+  },
+  {
+    "id": "light-confirm",
+    "stage": 2,
+    "prompt": "Release → status light?",
+    "answer": "RELEASED",
+    "distractors": [
+      "RUNNING",
+      "OPS_DONE",
+      "COMPLETED"
+    ],
+    "explain": "5-step status light: RELEASED (Release) → RUNNING (Chaksu) → OPS_DONE (OP30 confirmation) → INSPECTED (Inspection) → COMPLETED (Goods Receipt).",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-start",
+    "stage": 2,
+    "prompt": "Chaksu → status light?",
+    "answer": "RUNNING",
+    "distractors": [
+      "RELEASED",
+      "OPS_DONE",
+      "INSPECTED"
+    ],
+    "explain": "After Chaksu the work order's status light becomes RUNNING. Confirmation opens while RUNNING.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-op30",
+    "stage": 2,
+    "prompt": "OP30 confirmation → status light?",
+    "answer": "OPS_DONE",
+    "distractors": [
+      "RUNNING",
+      "INSPECTED",
+      "COMPLETED"
+    ],
+    "explain": "When the last operation OP30 is confirmed, the light becomes OPS_DONE.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-inspect",
+    "stage": 2,
+    "prompt": "Inspection → status light?",
+    "answer": "INSPECTED",
+    "distractors": [
+      "OPS_DONE",
+      "COMPLETED",
+      "RELEASED"
+    ],
+    "explain": "After Inspection the light becomes INSPECTED.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-receipt",
+    "stage": 2,
+    "prompt": "Goods Receipt → status light?",
+    "answer": "COMPLETED",
+    "distractors": [
+      "INSPECTED",
+      "OPS_DONE",
+      "RUNNING"
+    ],
+    "explain": "After Goods Receipt the light becomes COMPLETED. Only then can the next order be released.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-released-open",
+    "stage": 2,
+    "prompt": "What opens Chaksu?",
+    "answer": "All 3 prep steps finished",
+    "distractors": [
+      "Only Material Issue finished",
+      "Only Equip Check finished",
+      "Confirmation finished too"
+    ],
+    "explain": "All 3 prep steps finished: Chaksu opens only after Material Issue · Equip Check · Assign Workers are all done (they open while RELEASED).",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-op-order",
+    "stage": 2,
+    "prompt": "Confirmation order while RUNNING?",
+    "answer": "OP10 → OP20 → OP30",
+    "distractors": [
+      "OP30 → OP20 → OP10",
+      "OP20 → OP10 → OP30",
+      "Any order"
+    ],
+    "explain": "While RUNNING, confirmation opens and runs only in the order OP10 → OP20 → OP30.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-one-order",
+    "stage": 2,
+    "prompt": "Work orders running at once?",
+    "answer": "One at a time",
+    "distractors": [
+      "Two at a time",
+      "One per operation",
+      "No limit"
+    ],
+    "explain": "One at a time: the next order can be released only after COMPLETED, so work orders run one by one.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "light-why-disabled",
+    "stage": 2,
+    "prompt": "\"Button won't press\" — check first?",
+    "answer": "Work order status light",
+    "distractors": [
+      "IF_FLAG",
+      "SEND_HISTORY",
+      "Warehouse stock"
+    ],
+    "explain": "Work order status light: the answer to \"why won't the button press?\" is almost always which step the light is on now.",
+    "system": "MES",
+    "source": "Core 2 ② status light"
+  },
+  {
+    "id": "bundle-issue",
+    "stage": 2,
+    "prompt": "Changes along with Material Issue?",
+    "answer": "Warehouse stock (−) + line stock (+)",
+    "distractors": [
+      "Line stock (−)",
+      "FG stock (+)",
+      "WORK_ORDER (RUNNING)"
+    ],
+    "explain": "Material Issue = MAT_ISSUE + Warehouse stock (−) + line stock (+). Material moves from the warehouse to the line.",
+    "system": "MES",
+    "source": "Core 2 ③ bundles"
+  },
+  {
+    "id": "bundle-start-not",
+    "stage": 2,
+    "prompt": "Not changed at Chaksu?",
+    "answer": "FG stock (+)",
+    "distractors": [
+      "PROD_LOT",
+      "Line stock (−)",
+      "Equipment (RUNNING)"
+    ],
+    "explain": "Chaksu = PROD_LOT + LOT_INPUT + line stock (−) + WORK_ORDER (RUNNING) + equipment (RUNNING): 5 things. FG stock (+) changes at Goods Receipt.",
+    "system": "MES",
+    "source": "Core 2 ③ bundles"
+  },
+  {
+    "id": "bundle-receipt",
+    "stage": 2,
+    "prompt": "Stock that rises at Goods Receipt?",
+    "answer": "FG stock (+)",
+    "distractors": [
+      "Line stock (+)",
+      "Warehouse stock (−)",
+      "Line stock (−)"
+    ],
+    "explain": "Goods Receipt = FG_RECEIPT + FG stock (+) + WORK_ORDER (COMPLETED).",
+    "system": "MES",
+    "source": "Core 2 ③ bundles"
+  },
+  {
+    "id": "bundle-fail",
+    "stage": 2,
+    "prompt": "If any part of a bundle fails?",
+    "answer": "All of it is undone",
+    "distractors": [
+      "Only the failed part is cancelled",
+      "Only the successes stay",
+      "Retried at the next button"
+    ],
+    "explain": "All of it is undone: things bundled together are rolled back if even one fails.",
+    "system": "MES",
+    "source": "Core 2 ③ bundles"
+  },
+  {
+    "id": "bundle-stock-buttons",
+    "stage": 2,
+    "prompt": "Buttons that move stock?",
+    "answer": "Issue · Chaksu · Receipt",
+    "distractors": [
+      "Release · Chaksu · Confirmation",
+      "Receive · Issue · Receipt",
+      "Chaksu · Confirmation · Inspection"
+    ],
+    "explain": "Issue · Chaksu · Receipt are the only three: warehouse → line (Material Issue), out of the line (Chaksu), into the FG warehouse (Goods Receipt).",
+    "system": "MES",
+    "source": "Core 2 ③ bundles"
+  },
+  {
+    "id": "tx-one",
+    "stage": 3,
+    "prompt": "One transaction across systems?",
+    "answer": "Cannot be bundled",
+    "distractors": [
+      "Can be bundled",
+      "Only with ERP",
+      "Only with IS"
+    ],
+    "explain": "Cannot be bundled: ERP, IS and MES are separate servers, so one transaction can't cover them. Gaps appear, and each gap leaves history so people can reconcile.",
+    "system": "IS",
+    "source": "Core 3 key line"
+  },
+  {
+    "id": "recv-tx-a",
+    "stage": 3,
+    "prompt": "Which side commits first on receive?",
+    "answer": "IS side (tx A)",
+    "distractors": [
+      "MES side (tx B)",
+      "ERP side",
+      "Both at once"
+    ],
+    "explain": "Receive is split in two. IS side (tx A): ERP order DELIVERED_YN N→Y + MOCK_IS_LOG commit first, then MES side (tx B): RECEIVE_HISTORY + IF_PROD_ORDER.",
+    "system": "IS",
+    "flow": "receive",
+    "source": "Core 3 ① receive"
+  },
+  {
+    "id": "recv-missing-flag",
+    "stage": 3,
+    "prompt": "Missed receive → DELIVERED_YN?",
+    "answer": "Y",
+    "distractors": [
+      "N",
+      "E",
+      "P"
+    ],
+    "explain": "tx A succeeded and tx B failed. IS records \"sent (Y)\" but MES has no order.",
+    "system": "IS",
+    "flow": "receive",
+    "source": "Core 3 ① receive"
+  },
+  {
+    "id": "recv-missing-retry",
+    "stage": 3,
+    "prompt": "Missed receive: why re-press fails?",
+    "answer": "It only takes N rows",
+    "distractors": [
+      "IS is down",
+      "Duplicate guard",
+      "No permission"
+    ],
+    "explain": "It only takes N rows: receive picks up only DELIVERED_YN = 'N', and this row is already Y, so pressing again brings nothing in.",
+    "system": "IS",
+    "flow": "receive",
+    "source": "Core 3 ① receive"
+  },
+  {
+    "id": "recv-missing-fix",
+    "stage": 3,
+    "prompt": "Fix for a missed receive?",
+    "answer": "Ask IS · ERP to resend",
+    "distractors": [
+      "Press Receive again",
+      "Restart MES",
+      "Set IF_FLAG to N"
+    ],
+    "explain": "Ask IS · ERP to resend. This app has no resend button, so you set DELIVERED_YN back to N by hand in a DB tool to receive it again.",
+    "system": "IS",
+    "flow": "receive",
+    "source": "Core 3 ① receive"
+  },
+  {
+    "id": "send-pre",
+    "stage": 3,
+    "prompt": "Send pre-step → target rows?",
+    "answer": "N/E → P",
+    "distractors": [
+      "P → Y",
+      "N → Y",
+      "Y → N"
+    ],
+    "explain": "Send tx 1 pre-step: create the batch number (BAT) + target rows N/E → P (claimed) + SELECT what to send.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-is-outside",
+    "stage": 3,
+    "prompt": "Where is the IS call during send?",
+    "answer": "Outside the transaction",
+    "distractors": [
+      "Inside tx 1",
+      "Inside tx 2",
+      "Inside tx 3"
+    ],
+    "explain": "Outside the transaction: the IS call waits for a reply there, because locking the DB while waiting would freeze every other button.",
+    "system": "IS",
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-is-outside-why",
+    "stage": 3,
+    "prompt": "Why call IS outside the transaction?",
+    "answer": "Avoid DB locks",
+    "distractors": [
+      "Faster",
+      "More secure",
+      "Fewer logs"
+    ],
+    "explain": "Avoid DB locks: if the DB stays locked while waiting for a reply, every other button stops.",
+    "system": "IS",
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-500",
+    "stage": 3,
+    "prompt": "IS replies 500 → IF_FLAG?",
+    "answer": "E",
+    "distractors": [
+      "P",
+      "Y",
+      "N"
+    ],
+    "explain": "If IS replies 500, IF_FLAG = E. The next run picks it up again with IF_RETRY_CNT +1 → it recovers by itself (low risk).",
+    "system": "IS",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-retry-count",
+    "stage": 3,
+    "prompt": "Value that goes +1 on an E rerun?",
+    "answer": "IF_RETRY_CNT",
+    "distractors": [
+      "IF_FLAG",
+      "DELIVERED_YN",
+      "BAT"
+    ],
+    "explain": "Rows at E are picked up again on the next run and IF_RETRY_CNT goes +1.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-p-stuck",
+    "stage": 3,
+    "prompt": "IS OK + tx 2 fails?",
+    "answer": "Stuck at P",
+    "distractors": [
+      "Turns into E",
+      "Turns into Y",
+      "Goes back to N"
+    ],
+    "explain": "Stuck at P: IS succeeded but tx 2 failed, so the row stops at P. The next run only takes N/E, so it waits forever (high risk).",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-p-reset-risk",
+    "stage": 3,
+    "prompt": "Reset a stuck P straight to N?",
+    "answer": "Goes into ERP twice",
+    "distractors": [
+      "Recovers by itself",
+      "Nothing happens",
+      "Missed receive"
+    ],
+    "explain": "Goes into ERP twice: ERP already has it while MES thinks it is still \"sending\". Blindly resetting to N and resending creates a duplicate.",
+    "system": "ERP",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-p-first",
+    "stage": 3,
+    "prompt": "Stuck at P — before resetting?",
+    "answer": "Check whether ERP got it",
+    "distractors": [
+      "Set it to N right away",
+      "Restart MES",
+      "Delete SEND_HISTORY"
+    ],
+    "explain": "Check whether ERP got it first — in the IS log or on the ERP side — before resetting anything.",
+    "system": "ERP",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "send-history-when",
+    "stage": 3,
+    "prompt": "When is SEND_HISTORY written?",
+    "answer": "Both success and failure",
+    "distractors": [
+      "Success only",
+      "Failure only",
+      "Only on resend"
+    ],
+    "explain": "Both success and failure: send tx 3 always writes SEND_HISTORY, whatever the result.",
+    "system": "MES",
+    "flow": "send",
+    "source": "Core 3 ② send"
+  },
+  {
+    "id": "diag-erp-only",
+    "stage": 3,
+    "prompt": "\"It's in ERP but not in MES\"",
+    "answer": "RECEIVE_HISTORY",
+    "distractors": [
+      "SEND_HISTORY",
+      "WORK_ORDER",
+      "FG_RECEIPT"
+    ],
+    "explain": "Look first at RECEIVE_HISTORY (any E?) + the IS log. The cause is a missed receive, or receive never ran.",
+    "system": "IS",
+    "flow": "receive",
+    "source": "Core 3 ③ diagnosis table"
+  },
+  {
+    "id": "diag-mes-only",
+    "stage": 3,
+    "prompt": "\"Done in MES but not in ERP\"",
+    "answer": "IF_FLAG of the row",
+    "distractors": [
+      "RECEIVE_HISTORY",
+      "MOCK_IS_LOG",
+      "WORK_ORDER status light"
+    ],
+    "explain": "Look first at the IF_FLAG of the row: N = not sent yet, E = failed (rerun), P = stuck (check ERP first).",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ③ diagnosis table"
+  },
+  {
+    "id": "diag-twice",
+    "stage": 3,
+    "prompt": "\"It went into ERP twice\"",
+    "answer": "SEND_HISTORY",
+    "distractors": [
+      "RECEIVE_HISTORY",
+      "IF_PROD_ORDER",
+      "MOCK_IS_LOG"
+    ],
+    "explain": "Look first at the batch number of the same row in SEND_HISTORY. A stuck P was resent without checking.",
+    "system": "MES",
+    "toErp": true,
+    "flow": "send",
+    "source": "Core 3 ③ diagnosis table"
+  }
+]

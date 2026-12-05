@@ -92,7 +92,7 @@ export class MapMode {
     }
     const node = spec.kind === "node" ? this.map.nodes.find((item) => item.id === spec.id) : undefined;
     if (!node) return [];
-    const auto = buildNodeQuestions(node, this.map.nodes, this.map.givers, templates, rng);
+    const auto = buildNodeQuestions(node, this.map.nodes, this.map.givers, templates, rng, this.map.previousPrefix);
     const linked = pickDistinct(node.questionIds, MAX_NODE_QUESTIONS - auto.length, rng).flatMap((id) => {
       const question = byId.get(id);
       return question ? [buildAuthoredQuestion(question, rng)] : [];

@@ -8,7 +8,7 @@ import { buildQuestions, checkRelationFeasibility } from "../src/core/question-f
 import { createRng } from "../src/core/rng";
 import type { AuthoredQuestion, Pack } from "../src/core/types";
 import { loadPack } from "../src/content-loader/load-pack";
-import { assemblePacks, packDirOf } from "../src/content-loader/registry";
+import { assemblePacks, packDirOf, packsForLanguage } from "../src/content-loader/registry";
 import { buildPlayContent, cardLabel, initialSelection, movePack, selectStage } from "../src/play-content";
 import { CATEGORIES, TEMPLATES, makeTerm, makeTerms } from "./helpers";
 
@@ -119,11 +119,11 @@ describe("Input·Output이 없는 용어 (4판 개발자 용어 방식)", () => 
 });
 
 describe("빌드에 묶이는 팩 (loadBundledPacks)", () => {
-  it("Vite glob으로 실제 팩 2개를 읽는다 — 옵션을 변수로 빼면 여기서 실패해야 함", async () => {
+  it("Vite glob으로 실제 팩 4개(한국어 2 + 영어 2)를 읽는다 — 옵션을 변수로 빼면 여기서 실패해야 함", async () => {
     const { loadBundledPacks } = await import("../src/content-loader/bundled-packs");
     const result = loadBundledPacks();
     if (!result.ok) throw new Error(result.errors.join("\n"));
-    expect(result.packs.map((loaded) => loaded.pack.id)).toEqual(["dev-core", "mes-basic"]);
+    expect(result.packs.map((loaded) => loaded.pack.id)).toEqual(["dev-core", "dev-core-en", "mes-basic", "mes-basic-en"]);
   });
 });
 
@@ -132,13 +132,14 @@ describe("팩 묶음 (registry)", () => {
     expect(packDirOf("/content/packs/dev-core/pack.json")).toBe("dev-core");
   });
 
-  it("실제 팩 2개를 이름순으로 읽고, 개발자 필수 팩에 문제지가 있다", () => {
+  it("실제 팩 4개를 이름순으로 읽고, 한국어로 고르면 2개 — 개발자 필수 팩에 문제지가 있다", () => {
     const result = assemblePacks(readPackFiles("pack.json"), readPackFiles("terms.json"), readPackFiles("questions.json"));
     if (!result.ok) throw new Error(result.errors.join("\n"));
-    expect(result.packs.map((loaded) => loaded.pack.id)).toEqual(["dev-core", "mes-basic"]);
-    const dev = result.packs[0]!;
-    expect(dev.questions.length).toBeGreaterThan(0);
-    expect(result.packs[1]!.questions).toEqual([]);
+    expect(result.packs.map((loaded) => loaded.pack.id)).toEqual(["dev-core", "dev-core-en", "mes-basic", "mes-basic-en"]);
+    const korean = packsForLanguage(result.packs, "ko");
+    expect(korean.map((loaded) => loaded.pack.id)).toEqual(["dev-core", "mes-basic"]);
+    expect(korean[0]!.questions.length).toBeGreaterThan(0);
+    expect(korean[1]!.questions).toEqual([]);
   });
 
   it("한 팩이라도 틀리면 팩 폴더 이름을 붙여 오류, 팩이 없으면 오류", () => {
@@ -177,7 +178,8 @@ describe("실제 콘텐츠: 개발자 필수 (dev-core)", () => {
 describe("팩·판 선택", () => {
   const result = assemblePacks(readPackFiles("pack.json"), readPackFiles("terms.json"), readPackFiles("questions.json"));
   if (!result.ok) throw new Error(result.errors.join("\n"));
-  const packs = result.packs;
+  // 게임은 고른 언어의 팩만 쓴다 (main.ts) — 한국어 기준으로 검사
+  const packs = packsForLanguage(result.packs, "ko");
   const none = (): number | null => null;
 
   it("저장된 팩·판으로 시작, 없거나 사라졌으면 첫 번째", () => {

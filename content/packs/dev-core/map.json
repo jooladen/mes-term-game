@@ -105,7 +105,7 @@
       "holds": "IF_PROD_ORDER (CONFIRM_YN = N) + RECEIVE_HISTORY",
       "needs": [
         {
-          "item": "MOCK_SAP_ORDER (DELIVERED_YN = N)",
+          "item": "MOCK_SAP_ORDER (N인 행)",
           "giver": "앞 버튼: S0 오더생성"
         },
         {
