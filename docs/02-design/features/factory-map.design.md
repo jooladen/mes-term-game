@@ -48,6 +48,7 @@
 | `questionIds[]` | 이 칸에 함께 나올 기존 문제 id (예: `s3-issue`, `mat-issue-button`, `rule-flag-born`) |
 
 **누가(giver) 표준 이름 5가지**: `앞 버튼: …` · `기준정보 담당` · `ERP` · `IF 담당` · `현장` — 보기는 이 중에서 뽑는다.
+> v0.7.7 master-data-source: `기준정보 담당` → `기준정보 (ERP에서 받음)` (이 앱에서는 ERP에서 받아 온다고 봄 — 회사마다 다름). "ERP"와 함께 보기로 내지 않음
 (구현 중 변경: 처음엔 "IS 담당"이었으나 원문 07-fourteen-buttons가 IF 메타를 만드는 사람을 **"IF 담당자"**로 부르므로 "IF 담당"으로. 회사마다 다른 출처는 `needs[].note`에 표시)
 
 ## 3. 칸 플레이

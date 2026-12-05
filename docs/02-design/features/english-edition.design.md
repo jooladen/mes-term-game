@@ -44,6 +44,7 @@
 | 묶음 | bundle | 이 앱의 비유 (한 트랜잭션으로 함께 바뀌는 것) |
 | 수신 누락 / P 고착 | missed receive / stuck at P | 이 앱의 진단 말 |
 | 기준정보 담당 · IF 담당 · 현장 | Master data owner · Interface owner · Shop floor | 지도 "누가" 표준 이름 |
+| 기준정보 (ERP에서 받음) | Master data (from ERP) | v0.7.7에서 "기준정보 담당"을 대체 (master-data-source) |
 
 검색 출처: SAP Help "Goods Receipt for the Production Order" · "Material Consumption for the Process Order"(261), SAP Community CO11N yield/scrap, Infor MES docs, ISA-95 Part 3 2013 preview (Job Order 개명)
 
