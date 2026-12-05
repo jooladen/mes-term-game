@@ -3,6 +3,7 @@ import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
+import { aboutToggle } from "./map-about";
 import { labButton, legendToggle, resetControl } from "./map-legend";
 import { erpSendMark } from "./question-card";
 
@@ -254,6 +255,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   // 범례 자리 — "?"로 열고 닫는다. 처음 방문이면 열린 채로 시작하고 곧바로 저장
   const legendSlot = el("div");
   const resetSlot = el("div");
+  const aboutSlot = el("div");
   if (view.legendOpen) handlers.onLegendShown();
 
   return panel([
@@ -277,9 +279,11 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
     ...(view.incidents ? [incidentList(view.incidents, handlers)] : []),
     // 휴대폰에서 지도가 길어져도(바탕 줄·2바퀴·사건) 주 버튼은 항상 보이게 — 패널 아래에 붙음
     el("div", "sticky bottom-0 z-40 -mx-1 bg-white/95 px-1 pb-1 dark:bg-slate-900/95", "", [...reviewLine(view, handlers), button(view.nextLabel, handlers.onNext)]),
-    el("div", "mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400", "", [
+    el("div", "mt-2 flex items-start justify-between text-xs text-slate-500 dark:text-slate-400", "", [
       el("span", "", t("map.hint")),
-      button(t("map.practice"), handlers.onPractice, "shrink-0 pl-2 font-semibold underline-offset-2 hover:underline"),
+      // 만든 사람·문의 (Design share-about 2장) — 연습장 링크와 한 묶음
+      el("div", "flex shrink-0 flex-col items-end gap-1", "", [aboutToggle(aboutSlot), button(t("map.practice"), handlers.onPractice, "shrink-0 pl-2 font-semibold underline-offset-2 hover:underline")]),
     ]),
+    aboutSlot,
   ]);
 }
