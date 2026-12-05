@@ -20,15 +20,17 @@ export function assemblePacks(
   packFiles: Record<string, unknown>,
   termFiles: Record<string, unknown>,
   questionFiles: Record<string, unknown>,
+  mapFiles: Record<string, unknown> = {},
 ): RegistryResult {
   const terms = byDir(termFiles);
   const questions = byDir(questionFiles);
+  const maps = byDir(mapFiles);
   const packs: LoadedPack[] = [];
   const errors: string[] = [];
   const dirs = [...byDir(packFiles).entries()].sort(([a], [b]) => a.localeCompare(b));
   for (const [dir, rawPack] of dirs) {
-    const result = loadPack(rawPack, terms.get(dir) ?? [], questions.get(dir) ?? []);
-    if (result.ok) packs.push({ pack: result.pack, terms: result.terms, questions: result.questions });
+    const result = loadPack(rawPack, terms.get(dir) ?? [], questions.get(dir) ?? [], maps.get(dir) ?? null);
+    if (result.ok) packs.push({ pack: result.pack, terms: result.terms, questions: result.questions, map: result.map });
     else errors.push(...result.errors.map((message) => `(${dir}) ${message}`));
   }
   if (errors.length > 0) return { ok: false, errors };

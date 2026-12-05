@@ -89,7 +89,7 @@ describe("대기 화면 블록 (attract)", () => {
 describe("오버레이 선택 (viewKeyFor)", () => {
   const idle = createGame([], createRng(1));
 
-  const base = { reviewCardId: null, titleKey: "mes-basic:1" };
+  const base = { reviewCardId: null, titleKey: "mes-basic:1", mapKey: "0", dexOpen: false, dexCardId: null };
 
   it("창이 작으면 무조건 안내, 시작·종료·복습 화면", () => {
     expect(viewKeyFor({ ...base, tooSmall: true, phase: "playing", state: idle })).toBe("tooSmall");
@@ -109,5 +109,13 @@ describe("오버레이 선택 (viewKeyFor)", () => {
     expect(viewKeyFor({ ...playing, state: card })).toBe("card:bom");
     const user = { ...idle, status: "paused" as const, pause: { reason: "user" as const, resumeTo: "falling" as const } };
     expect(viewKeyFor({ ...playing, state: user })).toBe("pause");
+  });
+
+  it("공장 지도: 진행 버전이 바뀌면 다시 그리고, 도감·도감 카드가 지도 위에 열린다", () => {
+    const map = { ...base, tooSmall: false, phase: "map" as const, state: idle };
+    expect(viewKeyFor(map)).toBe("map:0");
+    expect(viewKeyFor({ ...map, mapKey: "3" })).toBe("map:3");
+    expect(viewKeyFor({ ...map, dexOpen: true })).toBe("dex");
+    expect(viewKeyFor({ ...map, dexOpen: true, dexCardId: "btn-issue" })).toBe("dexcard:btn-issue");
   });
 });

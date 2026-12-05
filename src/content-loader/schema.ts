@@ -56,3 +56,28 @@ export const authoredQuestionSchema = z.object({
 });
 
 export const questionsSchema = z.array(authoredQuestionSchema);
+
+/** 공장 지도 (`map.json`, 선택 파일 — Design factory-map 2장) */
+const needItemSchema = z.object({ item: nonEmpty, giver: nonEmpty, note: nonEmpty.optional() });
+
+const buttonCardSchema = z.object({
+  id: nonEmpty,
+  label: nonEmpty,
+  icon: nonEmpty,
+  system: z.enum(SYSTEMS).optional(),
+  toErp: z.boolean().optional(),
+  flow: z.enum(FLOWS).optional(),
+  holds: nonEmpty,
+  needs: z.array(needItemSchema).min(1),
+  next: nonEmpty,
+  can: nonEmpty,
+  source: nonEmpty,
+  questionIds: z.array(nonEmpty).default([]),
+});
+
+export const mapSchema = z.object({
+  givers: z.array(nonEmpty).length(DISTRACTOR_COUNT + 1),
+  laps: z.array(z.object({ lap: z.number().int().positive(), title: nonEmpty, nodeIds: z.array(nonEmpty).min(1) })).min(1),
+  nodes: z.array(buttonCardSchema).min(1),
+  incidents: z.array(z.object({ id: nonEmpty, title: nonEmpty, nodeId: nonEmpty, questionIds: z.array(nonEmpty).min(1) })).default([]),
+});

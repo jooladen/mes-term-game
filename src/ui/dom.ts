@@ -115,6 +115,8 @@ export type EndSummary = {
   wrongCards: { id: string; label: string }[];
   grade: Grade;
   accuracyPercent: number;
+  /** 지도의 칸이면 최고 점수 줄 대신 보여 줄 문장 (예: "받은 별 ★★☆") */
+  note?: string;
 };
 
 export type EndHandlers = {
@@ -134,7 +136,8 @@ function gradeStamp(grade: Grade): HTMLElement {
   return stamp;
 }
 
-export function endScreen(summary: EndSummary, handlers: EndHandlers): HTMLElement {
+/** titleLabel — 연습장이면 "다른 판 고르기", 지도의 칸이면 "공장 지도로" */
+export function endScreen(summary: EndSummary, handlers: EndHandlers, titleLabel = t("end.title")): HTMLElement {
   const wrongList =
     summary.wrongCards.length === 0
       ? [el("p", "text-sm text-slate-500 dark:text-slate-400", t("end.noWrong"))]
@@ -145,12 +148,14 @@ export function endScreen(summary: EndSummary, handlers: EndHandlers): HTMLEleme
     el("h2", "text-3xl font-extrabold pr-24", summary.cleared ? t("end.clear") : t("end.over")),
     scoreLine,
     el("p", "text-slate-600 dark:text-slate-400", t("end.accuracy", { accuracy: summary.accuracyPercent })),
-    el("p", "text-slate-600 dark:text-slate-400", `${t("end.best", { best: summary.best })}${summary.newBest ? ` · ${t("end.newBest")}` : ""}`),
+    summary.note
+      ? el("p", "font-bold text-amber-500 dark:text-amber-300", summary.note)
+      : el("p", "text-slate-600 dark:text-slate-400", `${t("end.best", { best: summary.best })}${summary.newBest ? ` · ${t("end.newBest")}` : ""}`),
     el("p", "text-slate-600 dark:text-slate-400", t("end.maxCombo", { maxCombo: summary.maxCombo })),
     el("h3", "mt-4 mb-2 font-semibold", t("end.wrongTitle")),
     ...wrongList,
     button(t("end.retry"), handlers.onRetry),
-    button(t("end.title"), handlers.onTitle, `${SUB_BUTTON} mt-2 w-full py-2.5`),
+    button(titleLabel, handlers.onTitle, `${SUB_BUTTON} mt-2 w-full py-2.5`),
   ]);
   root.classList.add("relative");
   root.append(gradeStamp(summary.grade));

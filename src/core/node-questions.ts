@@ -1,0 +1,95 @@
+import { LANE_COUNT } from "./constants";
+import { pickDistinct, shuffle } from "./rng";
+import type { ButtonCard, NodePromptTemplates, Question, Rng } from "./types";
+
+const DISTRACTOR_COUNT = LANE_COUNT - 1;
+/** 칸 하나 = 약 1분 — 자동 4문제 + 연결된 직접 쓴 문제를 합쳐 이 수를 넘지 않는다 (Design factory-map 3장) */
+export const MAX_NODE_QUESTIONS = 6;
+export const PREVIOUS_BUTTON_PREFIX = "앞 버튼: ";
+const STAGE_CODE = /S\d/;
+/** 블록 문구에서 뺄 끝 괄호 설명 — "INSPECTION.PASS_QTY (합격 수량)" → "INSPECTION.PASS_QTY" (블록은 3줄까지) */
+const TRAILING_NOTE = /\s*\([^()]*\)$/;
+
+export function shortItem(item: string): string {
+  return item.replace(TRAILING_NOTE, "") || item;
+}
+
+function fill(template: string, vars: Record<string, string>): string {
+  return Object.entries(vars).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, value), template);
+}
+
+/** 오답 고르기 — 1순위 후보에서 먼저, 모자라면 2순위에서 채운다. 정답과 같은 값은 뺀다 */
+function pickDistractors(answer: string, preferred: readonly string[], fallback: readonly string[], rng: Rng): string[] {
+  const first = pickDistinct([...new Set(preferred)].filter((value) => value !== answer), DISTRACTOR_COUNT, rng);
+  const rest = [...new Set(fallback)].filter((value) => value !== answer && !first.includes(value));
+  return [...first, ...pickDistinct(rest, DISTRACTOR_COUNT - first.length, rng)];
+}
+
+function makeQuestion(node: ButtonCard, kind: Question["kind"], prompt: string, answer: string, distractors: string[], rng: Rng): Question | null {
+  if (distractors.length < DISTRACTOR_COUNT) return null;
+  const choices = shuffle([answer, ...distractors], rng);
+  return {
+    id: `${node.id}:${kind}`,
+    kind,
+    cardId: node.id,
+    prompt,
+    choices,
+    answerIndex: choices.indexOf(answer),
+    system: node.system,
+    toErp: node.toErp,
+    flow: node.flow,
+  };
+}
+
+/**
+ * "필요한 것?" 오답 후보.
+ * 1순위 = 이 버튼이나 뒤 버튼이 만드는 것(아직 존재하지 않으므로 확실한 오답),
+ * 2순위 = 다른 칸의 나머지 재료. 이 칸의 실제 재료는 어디에도 넣지 않는다.
+ */
+function needDistractorPools(node: ButtonCard, allNodes: readonly ButtonCard[]): { preferred: string[]; fallback: string[] } {
+  const own = new Set(node.needs.map((need) => need.item));
+  const order = new Map(allNodes.map((item, index) => [item.label, index]));
+  const here = allNodes.findIndex((item) => item.id === node.id);
+  const others = allNodes.filter((item) => item.id !== node.id).flatMap((item) => item.needs).filter((need) => !own.has(need.item));
+  const madeLater = (giver: string): boolean =>
+    giver.startsWith(PREVIOUS_BUTTON_PREFIX) && (order.get(giver.slice(PREVIOUS_BUTTON_PREFIX.length)) ?? -1) >= here;
+  return {
+    preferred: others.filter((need) => madeLater(need.giver)).map((need) => need.item),
+    fallback: others.map((need) => need.item),
+  };
+}
+
+/** "다음?" 오답 후보 — 정답과 같은 단계(S4 등)로 시작하는 것은 헷갈리므로 뺀다 */
+function nextDistractors(node: ButtonCard, others: readonly ButtonCard[]): string[] {
+  const code = node.next.match(STAGE_CODE)?.[0];
+  return others.map((other) => other.next).filter((next) => code === undefined || next.match(STAGE_CODE)?.[0] !== code);
+}
+
+/**
+ * 버튼 카드 → 4가지 문제 (순수 함수).
+ * holds: 손에 쥐는 것 / needs: 필요한 것 / giver: 그건 누가 / next: 다음에 받는 것.
+ * 정답은 항상 이 칸의 카드에 적힌 값이다.
+ */
+export function buildNodeQuestions(
+  node: ButtonCard,
+  allNodes: readonly ButtonCard[],
+  givers: readonly string[],
+  templates: NodePromptTemplates,
+  rng: Rng,
+): Question[] {
+  const others = allNodes.filter((other) => other.id !== node.id);
+  const [need] = pickDistinct(node.needs, 1, rng);
+  const [giverNeed] = pickDistinct(node.needs, 1, rng);
+  const pools = needDistractorPools(node, allNodes);
+  const vars = { label: node.label };
+  const built = [
+    makeQuestion(node, "holds", fill(templates.holds, vars), node.holds, pickDistractors(node.holds, others.map((other) => other.holds), [], rng), rng),
+    need ? makeQuestion(node, "needs", fill(templates.needs, vars), need.item, pickDistractors(need.item, pools.preferred, pools.fallback, rng), rng) : null,
+    // 보기 = 표준 이름 4개 중 정답이 아닌 것. 정답이 "앞 버튼: …"이면 표준 이름 3개가 오답
+    giverNeed
+      ? makeQuestion(node, "giver", fill(templates.giver, { ...vars, item: shortItem(giverNeed.item) }), giverNeed.giver, pickDistractors(giverNeed.giver, givers, [], rng), rng)
+      : null,
+    makeQuestion(node, "next", fill(templates.next, vars), node.next, pickDistractors(node.next, nextDistractors(node, others), [], rng), rng),
+  ];
+  return built.filter((question): question is Question => question !== null);
+}

@@ -1,12 +1,16 @@
 import { MIN_VIEWPORT } from "../core/constants";
 import type { Category, GameState } from "../core/types";
 import type { Card } from "../play-content";
+import { buttonCardScreen } from "./button-card";
+import { dexScreen, type DexGroup } from "./dex-screen";
 import { cardScreen, endScreen, pauseScreen, tooSmallScreen, type EndHandlers, type EndSummary } from "./dom";
 import { t } from "./i18n";
+import { mapScreen, type MapHandlers, type MapView } from "./map-screen";
 import { questionCardScreen } from "./question-card";
 import { startScreen, type TitleHandlers, type TitleInfo } from "./title-screen";
 
-export type Phase = "start" | "playing" | "ended";
+/** map = 공장 지도(첫 화면), start = 용어 연습장(팩·판 고르기), playing, ended */
+export type Phase = "map" | "start" | "playing" | "ended";
 
 export type ViewInput = {
   tooSmall: boolean;
@@ -15,11 +19,20 @@ export type ViewInput = {
   state: GameState;
   /** 타이틀에서 고른 팩·판 — 바뀌면 타이틀 화면을 다시 그린다 */
   titleKey: string;
+  /** 지도 진행 버전 — 바뀌면 지도를 다시 그린다 */
+  mapKey: string;
+  dexOpen: boolean;
+  dexCardId: string | null;
 };
 
 /** 지금 띄워야 할 오버레이 이름 — 바뀔 때만 DOM을 다시 만든다 (순수 함수) */
-export function viewKeyFor({ tooSmall, phase, reviewCardId, state, titleKey }: ViewInput): string {
+export function viewKeyFor(input: ViewInput): string {
+  const { tooSmall, phase, reviewCardId, state, titleKey } = input;
   if (tooSmall) return "tooSmall";
+  if (phase === "map") {
+    if (input.dexCardId) return `dexcard:${input.dexCardId}`;
+    return input.dexOpen ? "dex" : `map:${input.mapKey}`;
+  }
   if (phase === "start") return `start:${titleKey}`;
   if (phase === "ended") return reviewCardId ? `review:${reviewCardId}` : "end";
   if (state.status !== "paused") return "none";
@@ -31,16 +44,25 @@ export type OverlayDeps = TitleHandlers &
     cards: ReadonlyMap<string, Card>;
     categories: readonly Category[];
     summary: EndSummary | null;
+    endTitleLabel: string;
     title: TitleInfo;
+    mapView: () => MapView | null;
+    mapHandlers: MapHandlers;
+    dexGroups: () => DexGroup[];
+    onOpenDexCard: (cardId: string) => void;
+    onCloseDex: () => void;
+    onCloseDexCard: () => void;
     onCloseReview: () => void;
     onCloseCard: () => void;
     onResume: () => void;
   };
 
-/** 카드 종류에 맞는 화면 — 용어 카드 또는 직접 쓴 문제의 해설 카드 */
+/** 카드 종류에 맞는 화면 — 용어 카드, 직접 쓴 문제 해설 카드, 버튼 카드 */
 function cardView(card: Card | undefined, deps: OverlayDeps, onClose: () => void, note: string): HTMLElement | null {
   if (!card) return null;
-  return card.kind === "term" ? cardScreen(card.term, deps.categories, onClose, note) : questionCardScreen(card.question, onClose, note);
+  if (card.kind === "term") return cardScreen(card.term, deps.categories, onClose, note);
+  if (card.kind === "button") return buttonCardScreen(card.node, onClose, note);
+  return questionCardScreen(card.question, onClose, note);
 }
 
 export function buildOverlay(view: string, deps: OverlayDeps): HTMLElement | null {
@@ -50,10 +72,18 @@ export function buildOverlay(view: string, deps: OverlayDeps): HTMLElement | nul
   switch (kind) {
     case "tooSmall":
       return tooSmallScreen(MIN_VIEWPORT.width, MIN_VIEWPORT.height);
+    case "map": {
+      const mapView = deps.mapView();
+      return mapView ? mapScreen(mapView, deps.mapHandlers) : null;
+    }
+    case "dex":
+      return dexScreen(deps.dexGroups(), { onOpen: deps.onOpenDexCard, onBack: deps.onCloseDex });
+    case "dexcard":
+      return cardView(card, deps, deps.onCloseDexCard, "");
     case "start":
       return startScreen(deps.title, deps);
     case "end":
-      return deps.summary ? endScreen(deps.summary, deps) : null;
+      return deps.summary ? endScreen(deps.summary, deps, deps.endTitleLabel) : null;
     case "review":
       return cardView(card, deps, deps.onCloseReview, "");
     case "card":

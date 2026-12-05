@@ -98,9 +98,25 @@
     logo-shine 4s linear infinite;
 }
 
+/* 바퀴 완성 — 지도 전체가 세 번 반짝인다 (Design factory-map 4장) */
+@keyframes map-shine {
+  0%,
+  100% {
+    filter: none;
+  }
+  50% {
+    filter: brightness(1.35) drop-shadow(0 0 10px rgb(250 204 21 / 0.8));
+  }
+}
+
+.map-shine {
+  animation: map-shine 600ms ease-in-out 3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel-pop,
   .grade-stamp,
+  .map-shine,
   .logo-title {
     animation-duration: 1ms;
     animation-delay: 0ms;

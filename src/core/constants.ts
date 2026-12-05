@@ -20,3 +20,6 @@ export const COUNTDOWN_MS = 3000;
 export const MIN_VIEWPORT = { width: 560, height: 640 } as const;
 
 export const MS_PER_SECOND = 1000;
+
+/** 공장 지도 칸의 별 최대 개수 (Design factory-map 3장) */
+export const MAX_STARS = 3;

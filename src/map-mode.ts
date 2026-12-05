@@ -1,0 +1,201 @@
+import { buildAuthoredQuestion } from "./core/authored";
+import { MAX_NODE_QUESTIONS, buildNodeQuestions } from "./core/node-questions";
+import { pickDistinct } from "./core/rng";
+import type { MapData, NodePromptTemplates, Question, Rng } from "./core/types";
+import type { LoadedPack } from "./content-loader/load-pack";
+import {
+  collect,
+  incidentsUnlocked,
+  newlyOpenedLap,
+  nextTarget,
+  parseProgress,
+  recordIncident,
+  recordNode,
+  starsFor,
+  visibleLap,
+  type MapProgress,
+} from "./map-progress";
+import type { StoragePort } from "./platform/storage";
+import { buildCards, cardLabel, type Card } from "./play-content";
+import type { DexGroup } from "./ui/dex-screen";
+import { t } from "./ui/i18n";
+import { starText, type MapView, type TokenMove } from "./ui/map-screen";
+
+/** 한 판의 출처 — 연습장의 판, 지도의 칸, 3바퀴의 사건 */
+export type RoundSpec = { kind: "stage" } | { kind: "node"; id: string } | { kind: "incident"; id: string };
+
+type MapPack = LoadedPack & { map: MapData };
+
+const PROGRESS_KEY = (packId: string): string => `mtg.map.${packId}`;
+
+/** 칸 문제의 물음 문장 (i18n) */
+export function nodeTemplates(): NodePromptTemplates {
+  return { holds: t("node.holds"), needs: t("node.needs"), giver: t("node.giver"), next: t("node.next") };
+}
+
+/** 결과 화면 문장 — 칸은 받은 별, 사건은 해결 여부 (지도에는 최고 점수 기록이 없다) */
+export function mapResultNote(spec: RoundSpec, accuracy: number, cleared: boolean): string {
+  if (spec.kind === "incident") return t(cleared ? "end.incidentSolved" : "end.incidentOpen");
+  const stars = starsFor(accuracy, cleared);
+  return t("end.stars", { stars: starText(stars) });
+}
+
+/**
+ * 공장 지도 모드 (Design factory-map) — 진행 저장, 칸·사건의 문제 만들기, 결과 기록, 지도·도감 화면 데이터.
+ * 화면 그리기는 ui/map-screen, 계산은 map-progress가 맡는다.
+ */
+export class MapMode {
+  readonly cards: Map<string, Card>;
+  private progress: MapProgress;
+  private pendingMove: TokenMove | null = null;
+  private pendingBanner: string | null = null;
+  private version = 0;
+
+  private constructor(
+    readonly loaded: MapPack,
+    private readonly storage: StoragePort,
+  ) {
+    this.cards = buildCards(loaded);
+    this.progress = parseProgress(storage.get(PROGRESS_KEY(loaded.pack.id)));
+  }
+
+  /** 지도가 있는 첫 팩으로 만든다. 없으면 null (지도 없이 연습장만) */
+  static from(packs: readonly LoadedPack[], storage: StoragePort): MapMode | null {
+    const loaded = packs.find((item): item is MapPack => item.map !== null);
+    return loaded ? new MapMode(loaded, storage) : null;
+  }
+
+  get map(): MapData {
+    return this.loaded.map;
+  }
+
+  /** 지도 화면을 다시 그릴지 판단하는 열쇠 */
+  get viewKey(): string {
+    return String(this.version);
+  }
+
+  private save(next: MapProgress): void {
+    if (next === this.progress) return;
+    this.progress = next;
+    this.version += 1;
+    this.storage.set(PROGRESS_KEY(this.loaded.pack.id), JSON.stringify(next));
+  }
+
+  buildRound(spec: RoundSpec, templates: NodePromptTemplates, rng: Rng): Question[] {
+    const byId = new Map(this.loaded.questions.map((question) => [question.id, question]));
+    if (spec.kind === "incident") {
+      const incident = this.map.incidents.find((item) => item.id === spec.id);
+      return (incident?.questionIds ?? []).flatMap((id) => {
+        const question = byId.get(id);
+        return question ? [buildAuthoredQuestion(question, rng)] : [];
+      });
+    }
+    const node = spec.kind === "node" ? this.map.nodes.find((item) => item.id === spec.id) : undefined;
+    if (!node) return [];
+    const auto = buildNodeQuestions(node, this.map.nodes, this.map.givers, templates, rng);
+    const linked = pickDistinct(node.questionIds, MAX_NODE_QUESTIONS - auto.length, rng).flatMap((id) => {
+      const question = byId.get(id);
+      return question ? [buildAuthoredQuestion(question, rng)] : [];
+    });
+    return [...auto, ...linked];
+  }
+
+  roundTitle(spec: RoundSpec): string {
+    if (spec.kind === "node") return this.map.nodes.find((item) => item.id === spec.id)?.label ?? "";
+    if (spec.kind === "incident") return `🚨 ${this.map.incidents.find((item) => item.id === spec.id)?.title ?? ""}`;
+    return "";
+  }
+
+  /** 판 결과 기록 → 별·사건 갱신, 다음 지도에서 보여 줄 토큰 이동·배너 예약. 바퀴가 새로 열렸으면 true */
+  record(spec: RoundSpec, accuracy: number, cleared: boolean): boolean {
+    if (spec.kind === "stage") return false;
+    const before = this.progress;
+    const after = spec.kind === "node" ? recordNode(before, spec.id, starsFor(accuracy, cleared)) : recordIncident(before, spec.id, cleared);
+    const opened = newlyOpenedLap(this.map, before, after);
+    this.save(after);
+    this.version += 1;
+    this.pendingBanner = this.bannerFor(opened);
+    const target = nextTarget(this.map, after);
+    const toId = target.kind === "node" ? target.id : target.kind === "incident" ? this.incidentNode(target.id) : undefined;
+    const node = spec.kind === "node" ? this.map.nodes.find((item) => item.id === spec.id) : undefined;
+    this.pendingMove = node && cleared && toId && toId !== node.id ? { fromId: node.id, toId, envelope: Boolean(node.toErp) } : null;
+    return opened !== null;
+  }
+
+  private bannerFor(opened: number | null): string | null {
+    if (opened === null) return null;
+    if (opened > this.map.laps.length) return t("map.lapIncidents");
+    const lap = this.map.laps.find((item) => item.lap === opened);
+    const previous = this.map.laps.find((item) => item.lap === opened - 1);
+    const added = (lap?.nodeIds.length ?? 0) - (previous?.nodeIds.length ?? 0);
+    return t("map.lapNew", { lap: opened, count: added });
+  }
+
+  private incidentNode(incidentId: string): string | undefined {
+    return this.map.incidents.find((item) => item.id === incidentId)?.nodeId;
+  }
+
+  /** 도감 — 이 팩의 카드를 힌트 없이 맞히면 모인다 */
+  collect(cardId: string): void {
+    if (this.cards.has(cardId)) this.save(collect(this.progress, cardId));
+  }
+
+  /** "▶ 다음 칸"이 시작할 판. 완주했으면 보이는 바퀴의 첫 칸부터 다시 */
+  nextSpec(): RoundSpec | null {
+    const target = nextTarget(this.map, this.progress);
+    if (target.kind === "node") return { kind: "node", id: target.id };
+    if (target.kind === "incident") return { kind: "incident", id: target.id };
+    const first = visibleLap(this.map, this.progress)?.nodeIds[0];
+    return first ? { kind: "node", id: first } : null;
+  }
+
+  private nextLabel(): string {
+    const target = nextTarget(this.map, this.progress);
+    if (target.kind === "node") return t("map.next", { label: this.roundTitle({ kind: "node", id: target.id }) });
+    if (target.kind === "incident") return t("map.nextIncident", { title: this.map.incidents.find((item) => item.id === target.id)?.title ?? "" });
+    return t("map.done");
+  }
+
+  /** 지도 화면 데이터. 예약된 토큰 이동·배너는 한 번만 보여 준다 */
+  mapView(brandTitle: string): MapView {
+    const lap = visibleLap(this.map, this.progress);
+    const unlocked = incidentsUnlocked(this.map, this.progress);
+    const alerts = new Set(unlocked ? this.map.incidents.filter((item) => !this.progress.solved.includes(item.id)).map((item) => item.nodeId) : []);
+    const nodes = (lap?.nodeIds ?? []).flatMap((id) => {
+      const node = this.map.nodes.find((item) => item.id === id);
+      return node ? [{ node, stars: this.progress.stars[id] ?? 0, alert: alerts.has(id) }] : [];
+    });
+    const target = nextTarget(this.map, this.progress);
+    const tokenAt = target.kind === "node" ? target.id : target.kind === "incident" ? (this.incidentNode(target.id) ?? "") : (nodes[0]?.node.id ?? "");
+    const view: MapView = {
+      brandTitle,
+      lapTitle: unlocked ? t("map.lap3Title") : (lap?.title ?? ""),
+      nodes,
+      tokenAt,
+      nextLabel: this.nextLabel(),
+      incidents: unlocked ? this.map.incidents.map((incident) => ({ incident, solved: this.progress.solved.includes(incident.id) })) : null,
+      dexLabel: t("map.dex", { count: this.progress.dex.filter((id) => this.cards.has(id)).length, total: this.cards.size }),
+      banner: this.pendingBanner,
+      move: this.pendingMove,
+    };
+    this.pendingBanner = null;
+    this.pendingMove = null;
+    return view;
+  }
+
+  dexGroups(): DexGroup[] {
+    const item = (id: string) => {
+      const card = this.cards.get(id);
+      return { id, label: card ? cardLabel(card) : id, collected: this.progress.dex.includes(id) };
+    };
+    return [
+      { titleKey: "dex.buttons", items: this.map.nodes.map((node) => item(node.id)) },
+      { titleKey: "dex.questions", items: this.loaded.questions.map((question) => item(question.id)) },
+      { titleKey: "dex.terms", items: this.loaded.terms.map((term) => item(term.id)) },
+    ];
+  }
+
+  labels(): Map<string, string> {
+    return new Map([...this.cards].map(([id, card]) => [id, cardLabel(card)]));
+  }
+}

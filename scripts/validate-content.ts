@@ -33,12 +33,18 @@ function validatePack(packId: string): number {
   const packText = readText(packId, "pack.json");
   const termsText = readText(packId, "terms.json");
   const questionsText = readText(packId, "questions.json");
-  const texts = [packText, termsText, questionsText];
+  const mapText = readText(packId, "map.json");
+  const texts = [packText, termsText, questionsText, mapText];
   if (packText === null) {
     console.error(`✗ ${packId}: pack.json 없음`);
     return 1;
   }
-  const loaded = loadPack(JSON.parse(packText), JSON.parse(termsText ?? "[]"), JSON.parse(questionsText ?? "[]"));
+  const loaded = loadPack(
+    JSON.parse(packText),
+    JSON.parse(termsText ?? "[]"),
+    JSON.parse(questionsText ?? "[]"),
+    mapText === null ? null : JSON.parse(mapText),
+  );
   if (!loaded.ok) {
     console.error(`✗ ${packId}: 오류 ${loaded.errors.length}건`);
     loaded.errors.forEach((message) => console.error(`  ${message}`));
@@ -57,11 +63,22 @@ function validatePack(packId: string): number {
     issues.forEach((issue) => console.log(`  [${issue.cardId}] ${issue.kind}: ${issue.reason}`));
   }
 
-  const outside = [...new Set(texts.join("").match(/[가-힣]/g) ?? [])].filter((char) => !covered.has(char));
-  console.log(outside.length === 0 ? `✓ [${packId}] 글꼴: 모든 한글이 내장 글꼴 범위 안` : `ℹ [${packId}] 글꼴 범위 밖 한글 ${outside.length}자 (대체 글꼴로 표시): ${outside.join("")}`);
+  if (loaded.map) {
+    const map = loaded.map;
+    console.log(`✓ [${packId}] 공장 지도: 칸 ${map.nodes.length}개, 바퀴 ${map.laps.length}개 + 사건 ${map.incidents.length}건`);
+  }
+
+  reportFontRange(packId, texts.join(""));
   return failures;
 }
 
+function reportFontRange(label: string, text: string): void {
+  const outside = [...new Set(text.match(/[가-힣]/g) ?? [])].filter((char) => !covered.has(char));
+  console.log(outside.length === 0 ? `✓ [${label}] 글꼴: 모든 한글이 내장 글꼴 범위 안` : `ℹ [${label}] 글꼴 범위 밖 한글 ${outside.length}자 (대체 글꼴로 표시): ${outside.join("")}`);
+}
+
 const totalFailures = packIds.reduce((sum, packId) => sum + validatePack(packId), 0);
+// 화면 문구(i18n)도 같은 글꼴로 그려지므로 함께 본다
+reportFontRange("i18n", readFileSync(resolve("content", "i18n", "ko.json"), "utf8"));
 if (totalFailures > 0) process.exit(1);
 console.log(`✓ 팩 ${packIds.length}개 검증 통과: ${packIds.join(", ")}`);

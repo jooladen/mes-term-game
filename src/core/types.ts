@@ -47,7 +47,8 @@ export type Term = {
   stage: number;
 };
 
-export const QUESTION_KINDS = ["classify", "input", "output", "authored"] as const;
+/** holds·needs·giver·next = 공장 지도 버튼 카드에서 자동으로 만드는 4가지 (Design factory-map 3장) */
+export const QUESTION_KINDS = ["classify", "input", "output", "authored", "holds", "needs", "giver", "next"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 /** MES 바깥까지 포함한 시스템 구분 — 배지 색으로 표시 (SAP 대신 ERP로 표기) */
@@ -87,8 +88,39 @@ export type AuthoredQuestion = SystemMarks & {
   source: string;
 };
 
-/** 문제 문구 템플릿 — `{name}` 자리에 용어 이름이 들어간다 (직접 쓴 문제는 템플릿을 쓰지 않음) */
-export type PromptTemplates = Record<Exclude<QuestionKind, "authored">, string>;
+/** 문제 문구 템플릿 — `{name}` 자리에 용어 이름이 들어간다 (용어 카드 문제에만 씀) */
+export type PromptTemplates = Record<"classify" | "input" | "output", string>;
+
+/** 버튼 카드 문제 문구 — `{label}`(버튼 이름), `{item}`(필요한 것) */
+export type NodePromptTemplates = Record<"holds" | "needs" | "giver" | "next", string>;
+
+/** 필요한 것 하나와 그걸 만들어 주는 쪽 (giver: 표준 이름 또는 "앞 버튼: …") */
+export type NeedItem = { item: string; giver: string; note?: string | undefined };
+
+/** 공장 지도의 칸 = 버튼 하나 = 다섯 줄 카드 (Design factory-map 2장) */
+export type ButtonCard = SystemMarks & {
+  id: string;
+  label: string;
+  icon: string;
+  /** ① 손에 쥐는 것 */
+  holds: string;
+  /** ② 필요한 것 + 누가 */
+  needs: NeedItem[];
+  /** ⑤ 다음에 받는 것 */
+  next: string;
+  /** ③ 열리는 조건 */
+  can: string;
+  source: string;
+  /** 이 칸에서 함께 나오는 직접 쓴 문제 id */
+  questionIds: string[];
+};
+
+/** 사건 파일 (3바퀴) — 증상 하나, 깜빡이는 칸 하나, 원인을 맞히는 문제들 */
+export type Incident = { id: string; title: string; nodeId: string; questionIds: string[] };
+
+export type MapLap = { lap: number; title: string; nodeIds: string[] };
+
+export type MapData = { givers: string[]; laps: MapLap[]; nodes: ButtonCard[]; incidents: Incident[] };
 
 export type QuestionIssue = {
   cardId: string;

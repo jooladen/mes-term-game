@@ -1,11 +1,14 @@
 import { authoredForStage } from "./core/authored";
-import type { AuthoredQuestion, Pack, Term } from "./core/types";
+import type { AuthoredQuestion, ButtonCard, Pack, Term } from "./core/types";
 import type { LoadedPack } from "./content-loader/load-pack";
 import { termsForStage } from "./content-loader/load-pack";
 import { categoryIcons, resolveBrand, type BrandDefaults, type ResolvedBrand } from "./ui/branding";
 
-/** 블록을 누르면 나오는 카드 — 용어 카드 또는 직접 쓴 문제의 해설 카드 */
-export type Card = { kind: "term"; term: Term } | { kind: "question"; question: AuthoredQuestion };
+/** 블록을 누르면 나오는 카드 — 용어 카드, 직접 쓴 문제의 해설 카드, 공장 지도의 버튼 카드 */
+export type Card =
+  | { kind: "term"; term: Term }
+  | { kind: "question"; question: AuthoredQuestion }
+  | { kind: "button"; node: ButtonCard };
 
 /** 고른 팩·판으로 실제 플레이할 내용 (Design dev-core-pack 6.1) */
 export type PlayContent = {
@@ -21,7 +24,18 @@ export type PlayContent = {
 };
 
 export function cardLabel(card: Card): string {
-  return card.kind === "term" ? card.term.name : card.question.prompt;
+  if (card.kind === "term") return card.term.name;
+  if (card.kind === "button") return `${card.node.icon} ${card.node.label}`;
+  return card.question.prompt;
+}
+
+/** 팩의 모든 카드 — 용어 + 직접 쓴 문제 + 지도 버튼 카드 */
+export function buildCards(loaded: LoadedPack): Map<string, Card> {
+  return new Map<string, Card>([
+    ...loaded.terms.map((term): [string, Card] => [term.id, { kind: "term", term }]),
+    ...loaded.questions.map((question): [string, Card] => [question.id, { kind: "question", question }]),
+    ...(loaded.map?.nodes ?? []).map((node): [string, Card] => [node.id, { kind: "button", node }]),
+  ]);
 }
 
 /** 대기 화면에 떠다닐 글자 — 그 판의 용어 이름 + 직접 쓴 문제의 정답. 비면 팩 전체 용어 */
@@ -34,10 +48,7 @@ export function buildPlayContent(loaded: LoadedPack, stage: number, defaults: Br
   const { pack } = loaded;
   const terms = termsForStage(loaded.terms, stage);
   const authored = authoredForStage(loaded.questions, stage);
-  const cards = new Map<string, Card>([
-    ...loaded.terms.map((term): [string, Card] => [term.id, { kind: "term", term }]),
-    ...loaded.questions.map((question): [string, Card] => [question.id, { kind: "question", question }]),
-  ]);
+  const cards = buildCards(loaded);
   return {
     pack,
     stage,

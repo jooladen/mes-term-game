@@ -1,3 +1,4 @@
+import { overlayDeps, type AppActions } from "./app-overlay";
 import { SoundEngine } from "./audio/sound-engine";
 import type { LoadedPack } from "./content-loader/load-pack";
 import { MIN_VIEWPORT } from "./core/constants";
@@ -5,8 +6,9 @@ import { deriveEvents } from "./core/events";
 import { applyCommand, createGame, tick, type GameContext } from "./core/game-state";
 import { classicFall } from "./core/modes/classic-fall";
 import type { GameMode } from "./core/modes/game-mode";
-import type { Command, GameState, Theme } from "./core/types";
+import type { Command, GameState, Question, Theme } from "./core/types";
 import { createEndSummary } from "./end-summary";
+import { MapMode, mapResultNote, nodeTemplates, type RoundSpec } from "./map-mode";
 import { PackSession } from "./pack-session";
 import { keyToAction, type UiAction } from "./platform/input";
 import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
@@ -27,39 +29,36 @@ const MAX_FRAME_MS = 100;
 const NO_REPEAT_COMMANDS: ReadonlySet<Command["type"]> = new Set(["drop", "choose", "openCard"]);
 /** 배경음악이 흐르는 상태 — 일시정지·카드·종료에서는 멈춘다 */
 const MUSIC_STATUSES: ReadonlySet<GameState["status"]> = new Set(["countdown", "falling", "resolving"]);
+const PERCENT = 100;
 
-/** 시작 화면 뒤 Canvas에 그릴 빈 판 (카운트다운 숫자가 나오지 않는 상태) */
 function idleState(): GameState {
   return { ...createGame([], Math.random), status: "stageClear" };
 }
 
-export type AppOptions = {
-  packs: LoadedPack[];
-  storage: StoragePort;
-  canvas: HTMLCanvasElement;
-  overlay: HTMLElement;
-  mode?: GameMode;
-};
+export type AppOptions = { packs: LoadedPack[]; storage: StoragePort; canvas: HTMLCanvasElement; overlay: HTMLElement; mode?: GameMode };
 
-/** 레이어 조립 + 화면 흐름(타이틀 → 플레이 → 종료). 팩·판 선택은 PackSession, 규칙은 core, 그리기는 render */
+/** 화면 흐름: 공장 지도 → 칸 플레이 → 결과 → 지도 (연습장: 팩·판 고르기 → 플레이). 규칙은 core, 지도 진행은 MapMode */
 export class GameApp {
   private readonly renderer: CanvasRenderer;
   private readonly hud: Hud;
   private readonly session: PackSession;
+  private readonly mapMode: MapMode | null;
   private readonly mode: GameMode;
   private readonly sound: SoundEngine;
-  /** 움직임 줄이기 설정이면 파편·꽃가루를 줄이고 흔들림을 끈다 */
   private readonly motionScale: number;
-
   private attract: AttractBlock[] = [];
   private theme: Theme;
-  private phase: Phase = "start";
+  private phase: Phase;
+  private round: RoundSpec = { kind: "stage" };
   private ctx: GameContext;
   private state: GameState = idleState();
   private prevState: GameState = this.state;
   private effects: Effects = createEffects();
   private summary: EndSummary | null = null;
   private reviewCardId: string | null = null;
+  private dexOpen = false;
+  private dexCardId: string | null = null;
+  private celebrate = false;
   private tooSmall = false;
   private currentView = "";
   private lastFrame = 0;
@@ -68,11 +67,12 @@ export class GameApp {
     const { storage, canvas } = options;
     this.mode = options.mode ?? classicFall;
     this.session = new PackSession(options.packs, storage, { title: t("gameTitle"), tagline: t("start.lead") });
+    this.mapMode = MapMode.from(options.packs, storage);
+    this.phase = this.mapMode ? "map" : "start";
+    const badge = (kind: string): string => t(`badge.${kind}` as Parameters<typeof t>[0]);
     this.renderer = new CanvasRenderer(canvas, {
-      classify: t("badge.classify"),
-      input: t("badge.input"),
-      output: t("badge.output"),
-      authored: t("badge.authored"),
+      classify: badge("classify"), input: badge("input"), output: badge("output"), authored: badge("authored"),
+      holds: badge("holds"), needs: badge("needs"), giver: badge("giver"), next: badge("next"),
     });
     this.sound = new SoundEngine({ sfx: storage.get(STORAGE_KEYS.sfx) !== "off", bgm: storage.get(STORAGE_KEYS.bgm) !== "off" });
     this.motionScale = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? REDUCED_MOTION_SCALE : 1;
@@ -98,13 +98,9 @@ export class GameApp {
     const content = this.session.content;
     this.renderer.setChoiceIcons(content.icons);
     this.attract = createAttract(content.attractLabels, Math.random);
-    this.hud.setStageTitle(`${content.pack.title} · ${content.stageTitle}`);
-    document.title = `${content.brand.title} · ${content.brand.subtitle}`;
-    preloadFonts([JSON.stringify(this.session.loaded), content.brand.tagline]);
-  }
-
-  private changeSelection(changed: boolean): void {
-    if (changed) this.applySelection();
+    this.hud.setStageTitle(this.phase === "map" ? t("map.title") : `${content.pack.title} · ${content.stageTitle}`);
+    document.title = `${content.brand.title} · ${this.phase === "map" ? t("map.title") : content.brand.subtitle}`;
+    preloadFonts([JSON.stringify(this.session.loaded), JSON.stringify(this.mapMode?.loaded ?? ""), content.brand.tagline]);
   }
 
   run(): void {
@@ -115,41 +111,53 @@ export class GameApp {
     requestAnimationFrame((now) => this.frame(now));
   }
 
-  private startGame(): void {
-    const rng = Math.random;
+  private roundQuestions(spec: RoundSpec): Question[] {
+    if (spec.kind !== "stage") return this.mapMode?.buildRound(spec, nodeTemplates(), Math.random) ?? [];
     const content = this.session.content;
-    const round = this.mode.buildRound({
-      terms: content.terms,
-      authored: content.authored,
-      categories: content.pack.categories,
-      templates: promptTemplates(),
-      rng,
-    });
-    this.ctx = { rng, mode: this.mode };
-    this.state = createGame(round.questions, rng);
+    return this.mode.buildRound({ terms: content.terms, authored: content.authored, categories: content.pack.categories, templates: promptTemplates(), rng: Math.random }).questions;
+  }
+
+  private startRound(spec: RoundSpec): void {
+    const questions = this.roundQuestions(spec);
+    if (questions.length === 0) return;
+    this.round = spec;
+    this.ctx = { rng: Math.random, mode: this.mode };
+    this.state = createGame(questions, Math.random);
     // 이전 판의 바닥·점수와 비교하지 않도록 "빈 판 → 카운트다운"으로 시작한다
     this.prevState = { ...this.state, status: "stageClear" };
     this.effects = createEffects();
-    this.phase = "playing";
-    this.summary = null;
-    this.reviewCardId = null;
+    Object.assign(this, { phase: "playing", summary: null, reviewCardId: null, dexOpen: false, dexCardId: null });
+    const content = this.session.content;
+    // 지도 판의 보기는 분류가 아니므로 칸 아이콘을 끈다 (연습장으로 돌아가면 applySelection이 되살린다)
+    this.renderer.setChoiceIcons(spec.kind === "stage" ? content.icons : new Map());
+    this.hud.setStageTitle(spec.kind === "stage" ?`${content.pack.title} · ${content.stageTitle}` : `${t("map.title")} · ${this.mapMode?.roundTitle(spec) ?? ""}`);
   }
 
-  /** 결과 화면에서 타이틀로 — 다른 팩·판을 고를 수 있게 */
-  private goTitle(): void {
-    this.phase = "start";
+  /** 지도 또는 연습장 타이틀로 돌아간다 */
+  private goHome(phase: "map" | "start"): void {
+    Object.assign(this, { phase, summary: null, reviewCardId: null, dexOpen: false, dexCardId: null });
     this.state = idleState();
     this.prevState = this.state;
     this.effects = createEffects();
-    this.summary = null;
-    this.reviewCardId = null;
+    this.applySelection();
+    if (phase === "map" && this.celebrate) {
+      this.celebrate = false;
+      this.effects = confetti(this.effects, Math.round(CONFETTI_COUNT * this.motionScale), Math.random);
+      this.sound.play({ type: "stageClear" });
+    }
   }
 
   private finishGame(): void {
-    const summary = createEndSummary(this.state, this.session.readBest(), this.session.labels());
-    this.session.recordResult(summary.score, summary.grade);
-    // 판 클리어는 이벤트로 꽃가루가 나오므로, 게임 오버 신기록일 때만 여기서 뿌린다
-    if (summary.newBest && !summary.cleared) {
+    const isStage = this.round.kind === "stage";
+    const summary = createEndSummary(this.state, isStage ? this.session.readBest() : 0, isStage ? this.session.labels() : (this.mapMode?.labels() ?? new Map()));
+    if (isStage) this.session.recordResult(summary.score, summary.grade);
+    else {
+      this.celebrate = this.mapMode?.record(this.round, summary.accuracyPercent / PERCENT, summary.cleared) ?? false;
+      // 칸·사건에는 최고 점수 기록이 없으므로 "신기록" 대신 받은 별(사건은 해결 여부)을 보여 준다
+      Object.assign(summary, { newBest: false, note: mapResultNote(this.round, summary.accuracyPercent / PERCENT, summary.cleared) });
+    }
+    // 판 클리어는 이벤트로 꽃가루가 나오므로, 연습장 게임 오버 신기록일 때만 여기서 뿌린다
+    if (isStage && summary.newBest && !summary.cleared) {
       this.effects = confetti(this.effects, Math.round(CONFETTI_COUNT * this.motionScale), Math.random);
     }
     this.summary = summary;
@@ -160,60 +168,64 @@ export class GameApp {
     if (this.phase === "playing") this.state = applyCommand(this.state, command, this.ctx);
   }
 
-  /** 타이틀에서는 ← → 가 팩, 1~4가 판 고르기 (Design dev-core-pack 6.1) */
-  private titleCommand(command: Command): void {
-    if (command.type === "left" || command.type === "right") {
-      this.changeSelection(this.session.movePack(command.type === "left" ? -1 : 1));
+  private readonly actions: AppActions = {
+    startRound: (spec) => this.startRound(spec),
+    startNext: () => {
+      const spec = this.mapMode?.nextSpec();
+      if (spec) this.startRound(spec);
+    },
+    retry: () => this.startRound(this.round),
+    leaveEnd: () => this.goHome(this.round.kind === "stage" || !this.mapMode ? "start" : "map"),
+    goPractice: () => this.goHome("start"),
+    setReview: (cardId) => (this.reviewCardId = cardId),
+    setDex: (open) => (this.dexOpen = open),
+    setDexCard: (cardId) => (this.dexCardId = cardId),
+    selectPack: (index) => this.session.selectPack(index) && this.applySelection(),
+    selectStage: (stage) => this.session.selectStage(stage) && this.applySelection(),
+    closeCard: () => this.send({ type: "closeCard" }),
+    resume: () => this.send({ type: "resume" }),
+    playSound: (kind) => this.sound.play(kind === "token" ? { type: "spawn" } : { type: "comboMilestone", combo: 5 }),
+  };
+
+  /** 화면별 키: 지도 Enter = 다음 칸 / 연습장 ← → 팩, 1~4 판 / 결과 Esc = 돌아가기 */
+  private handleUi(action: UiAction): void {
+    const paused = this.state.status === "paused";
+    switch (this.phase) {
+      case "ended":
+        if (this.reviewCardId) this.reviewCardId = null;
+        else if (action === "start") this.actions.retry();
+        else if (action === "escape") this.actions.leaveEnd();
+        return;
+      case "map":
+        if (this.dexCardId) this.dexCardId = null;
+        else if (this.dexOpen) this.dexOpen = action === "escape" ? false : this.dexOpen;
+        else if (action === "start") this.actions.startNext();
+        return;
+      case "start":
+        if (action === "start") this.startRound({ kind: "stage" });
+        else if (action === "escape" && this.mapMode) this.goHome("map");
+        return;
+      case "playing":
+        if (action === "start" && this.state.pause?.reason === "card") this.send({ type: "closeCard" });
+        if (action === "escape" || action === "togglePause") this.send(paused ? { type: "resume" } : { type: "pause", reason: "user" });
     }
-    if (command.type === "choose") this.changeSelection(this.session.selectStage(command.lane + 1));
   }
 
-  private handleUi(action: UiAction): void {
-    if (this.phase === "ended") {
-      if (this.reviewCardId) this.reviewCardId = null;
-      else if (action === "start") this.startGame();
-      else if (action === "escape") this.goTitle();
-      return;
-    }
-    if (this.phase === "start") {
-      if (action === "start") this.startGame();
-      return;
-    }
-    const paused = this.state.status === "paused";
-    if (action === "start" && this.state.pause?.reason === "card") this.send({ type: "closeCard" });
-    if (action === "escape" || action === "togglePause") {
-      this.send(paused ? { type: "resume" } : { type: "pause", reason: "user" });
-    }
+  private titleCommand(command: Command): void {
+    if (command.type === "left" && this.session.movePack(-1)) this.applySelection();
+    if (command.type === "right" && this.session.movePack(1)) this.applySelection();
+    if (command.type === "choose") this.actions.selectStage(command.lane + 1);
   }
 
   private syncView(): void {
     const view = viewKeyFor({
-      tooSmall: this.tooSmall,
-      phase: this.phase,
-      reviewCardId: this.reviewCardId,
-      state: this.state,
-      titleKey: this.session.titleKey,
+      tooSmall: this.tooSmall, phase: this.phase, reviewCardId: this.reviewCardId, state: this.state,
+      titleKey: this.session.titleKey, mapKey: this.mapMode?.viewKey ?? "", dexOpen: this.dexOpen, dexCardId: this.dexCardId,
     });
     if (view === this.currentView) return;
     this.currentView = view;
-    showOverlay(
-      this.options.overlay,
-      buildOverlay(view, {
-        cards: this.session.content.cards,
-        categories: this.session.content.pack.categories,
-        summary: this.summary,
-        title: this.session.titleInfo(),
-        onStart: () => this.startGame(),
-        onSelectPack: (index) => this.changeSelection(this.session.selectPack(index)),
-        onSelectStage: (stage) => this.changeSelection(this.session.selectStage(stage)),
-        onReview: (cardId) => (this.reviewCardId = cardId),
-        onRetry: () => this.startGame(),
-        onTitle: () => this.goTitle(),
-        onCloseReview: () => (this.reviewCardId = null),
-        onCloseCard: () => this.send({ type: "closeCard" }),
-        onResume: () => this.send({ type: "resume" }),
-      }),
-    );
+    const context = { phase: this.phase, session: this.session, mapMode: this.mapMode, round: this.round, summary: this.summary };
+    showOverlay(this.options.overlay, buildOverlay(view, overlayDeps(context, this.actions)));
   }
 
   private checkViewport(): void {
@@ -226,25 +238,16 @@ export class GameApp {
     if (!action) return;
     event.preventDefault();
     if (this.tooSmall) return;
-    if ("ui" in action) {
-      this.handleUi(action.ui);
-      return;
-    }
-    if (this.phase === "start") {
-      this.titleCommand(action.command);
-      return;
-    }
+    if ("ui" in action) return this.handleUi(action.ui);
+    if (this.phase === "start") return this.titleCommand(action.command);
     if (event.repeat && NO_REPEAT_COMMANDS.has(action.command.type)) return;
     this.send(action.command);
   }
 
   private onCanvasClick(event: MouseEvent): void {
     const rect = this.options.canvas.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * CANVAS.width;
-    const y = ((event.clientY - rect.top) / rect.height) * CANVAS.height;
-    const hit = hitTest(this.state, x, y);
-    if (!hit) return;
-    this.send(hit.kind === "card" ? { type: "openCard" } : { type: "choose", lane: hit.lane });
+    const hit = hitTest(this.state, ((event.clientX - rect.left) / rect.width) * CANVAS.width, ((event.clientY - rect.top) / rect.height) * CANVAS.height);
+    if (hit) this.send(hit.kind === "card" ? { type: "openCard" } : { type: "choose", lane: hit.lane });
   }
 
   private bindEvents(): void {
@@ -253,9 +256,7 @@ export class GameApp {
     window.addEventListener("pointerdown", () => this.sound.unlock());
     window.addEventListener("keydown", (event) => this.onKeyDown(event));
     this.options.canvas.addEventListener("click", (event) => this.onCanvasClick(event));
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) this.send({ type: "pause", reason: "hidden" });
-    });
+    document.addEventListener("visibilitychange", () => document.hidden && this.send({ type: "pause", reason: "hidden" }));
     window.addEventListener("resize", () => this.checkViewport());
   }
 
@@ -267,28 +268,25 @@ export class GameApp {
       this.react();
       if (this.state.status === "stageClear" || this.state.status === "gameOver") this.finishGame();
     }
+    const idle = this.phase === "start" || this.phase === "map";
     this.effects = updateEffects(this.effects, dt);
-    if (this.phase === "start") this.attract = updateAttract(this.attract, dt, this.session.content.attractLabels, Math.random);
+    if (idle) this.attract = updateAttract(this.attract, dt, this.session.content.attractLabels, Math.random);
     this.sound.updateBgm(this.phase === "playing" && MUSIC_STATUSES.has(this.state.status), this.state.speedMultiplier);
-    this.renderer.render({
-      state: this.state,
-      theme: this.theme,
-      effects: this.effects,
-      motionScale: this.motionScale,
-      nowMs: now,
-      ...(this.phase === "start" ? { attract: this.attract } : {}),
-    });
+    this.renderer.render({ state: this.state, theme: this.theme, effects: this.effects, motionScale: this.motionScale, nowMs: now, ...(idle ? { attract: this.attract } : {}) });
     const { sfx, bgm } = this.sound.enabled;
-    this.hud.update({ state: this.state, best: Math.max(this.session.readBest(), this.state.score), theme: this.theme, sfx, bgm });
+    const best = this.round.kind === "stage" ? Math.max(this.session.readBest(), this.state.score) : this.state.score;
+    this.hud.update({ state: this.state, best, theme: this.theme, sfx, bgm });
     this.syncView();
     requestAnimationFrame((next) => this.frame(next));
   }
 
-  /** 지난 프레임 이후 일어난 일(이벤트)에 소리와 연출로 반응한다 (Design game-polish 1장) */
+  /** 지난 프레임 이후 일어난 일에 소리·연출로 반응하고, 힌트 없이 맞힌 카드는 도감에 모은다 */
   private react(): void {
     for (const event of deriveEvents(this.prevState, this.state)) {
       this.sound.play(event);
       this.effects = applyEvent(this.effects, event, this.state, this.motionScale, Math.random);
+      const cardId = this.state.current?.question.cardId;
+      if (event.type === "land" && event.correct && !event.hinted && cardId) this.mapMode?.collect(cardId);
     }
     this.prevState = this.state;
   }

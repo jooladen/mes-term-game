@@ -12,5 +12,6 @@ export function loadBundledPacks(): RegistryResult {
     import.meta.glob("/content/packs/*/pack.json", { eager: true, import: "default" }),
     import.meta.glob("/content/packs/*/terms.json", { eager: true, import: "default" }),
     import.meta.glob("/content/packs/*/questions.json", { eager: true, import: "default" }),
+    import.meta.glob("/content/packs/*/map.json", { eager: true, import: "default" }),
   );
 }
