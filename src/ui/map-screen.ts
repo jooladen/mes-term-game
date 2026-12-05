@@ -3,7 +3,9 @@ import type { ButtonCard, Incident, SystemTag } from "../core/types";
 import { button, el, panel } from "./dom";
 import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
+import type { SkillStats } from "../map-skill";
 import { aboutToggle } from "./map-about";
+import { skillBar } from "./map-skill-bar";
 import { labButton, legendToggle, resetControl } from "./map-legend";
 import { erpSendMark } from "./question-card";
 
@@ -37,6 +39,8 @@ export type MapView = {
   legendOpen: boolean;
   /** 실습장 주소 (영문 팩이면 ?lang=en) — 없으면 🧪 버튼 없음 (Design lab-entry 2장) */
   labUrl: string | null;
+  /** 실력 대시보드 숫자 (Design skill-cert 1장) */
+  skill: SkillStats;
 };
 
 export type MapHandlers = {
@@ -256,6 +260,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
   const legendSlot = el("div");
   const resetSlot = el("div");
   const aboutSlot = el("div");
+  const certSlot = el("div");
   if (view.legendOpen) handlers.onLegendShown();
 
   return panel([
@@ -272,6 +277,8 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
         button(view.dexLabel, handlers.onDex, "rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"),
       ]),
     ]),
+    skillBar(view.skill, certSlot),
+    certSlot,
     legendSlot,
     resetSlot,
     ...(view.banner ? [el("p", "panel-pop mt-2 rounded-lg bg-amber-100 px-3 py-1.5 text-center text-sm font-extrabold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200", view.banner)] : []),

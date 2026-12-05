@@ -16,6 +16,11 @@ export function setLanguage(language: Language): void {
   active = DICTIONARIES[language];
 }
 
+/** 지금 화면 언어 (날짜 형식 등) */
+export function getLanguage(): Language {
+  return active === en ? "en" : "ko";
+}
+
 /** 손가락 기기면 키보드 안내 대신 터치 문구 */
 export function setTouch(isTouch: boolean): void {
   touch = isTouch;
