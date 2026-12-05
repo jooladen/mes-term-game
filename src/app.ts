@@ -1,5 +1,8 @@
+import { SoundEngine } from "./audio/sound-engine";
 import { termsForStage } from "./content-loader/load-pack";
+import { createEndSummary } from "./end-summary";
 import { MIN_VIEWPORT } from "./core/constants";
+import { deriveEvents } from "./core/events";
 import { applyCommand, createGame, tick, type GameContext } from "./core/game-state";
 import { classicFall } from "./core/modes/classic-fall";
 import type { GameMode } from "./core/modes/game-mode";
@@ -7,6 +10,15 @@ import type { Command, GameState, Pack, Term, Theme } from "./core/types";
 import { keyToAction, type UiAction } from "./platform/input";
 import { STORAGE_KEYS, type StoragePort } from "./platform/storage";
 import { CanvasRenderer } from "./render/canvas-renderer";
+import {
+  CONFETTI_COUNT,
+  REDUCED_MOTION_SCALE,
+  applyEvent,
+  confetti,
+  createEffects,
+  updateEffects,
+  type Effects,
+} from "./render/effects";
 import { CANVAS, hitTest } from "./render/layout";
 import {
   cardScreen,
@@ -28,6 +40,14 @@ const NO_REPEAT_COMMANDS: ReadonlySet<Command["type"]> = new Set(["drop", "choos
 
 type Phase = "start" | "playing" | "ended";
 
+/** 배경음악이 흐르는 상태 — 일시정지·카드·종료에서는 멈춘다 */
+const MUSIC_STATUSES: ReadonlySet<GameState["status"]> = new Set(["countdown", "falling", "resolving"]);
+
+/** 시작 화면 뒤 Canvas에 그릴 빈 판 (카운트다운 숫자가 나오지 않는 상태) */
+function idleState(): GameState {
+  return { ...createGame([], Math.random), status: "stageClear" };
+}
+
 export type AppOptions = {
   pack: Pack;
   terms: Term[];
@@ -47,11 +67,16 @@ export class GameApp {
   private readonly bestKey: string;
   private readonly termById: Map<string, Term>;
   private readonly mode: GameMode;
+  private readonly sound: SoundEngine;
+  /** 움직임 줄이기 설정이면 파편·꽃가루를 줄이고 흔들림을 끈다 */
+  private readonly motionScale: number;
 
   private theme: Theme;
   private phase: Phase = "start";
   private ctx: GameContext;
   private state: GameState;
+  private prevState: GameState;
+  private effects: Effects = createEffects();
   private summary: EndSummary | null = null;
   private reviewTermId: string | null = null;
   private tooSmall = false;
@@ -61,16 +86,36 @@ export class GameApp {
   constructor(private readonly options: AppOptions) {
     const { pack, terms, stage, storage, canvas } = options;
     this.mode = options.mode ?? classicFall;
-    this.renderer = new CanvasRenderer(canvas);
+    this.renderer = new CanvasRenderer(canvas, {
+      classify: t("badge.classify"),
+      input: t("badge.input"),
+      output: t("badge.output"),
+    });
+    this.sound = new SoundEngine({
+      sfx: storage.get(STORAGE_KEYS.sfx) !== "off",
+      bgm: storage.get(STORAGE_KEYS.bgm) !== "off",
+    });
+    this.motionScale = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? REDUCED_MOTION_SCALE : 1;
     this.stageTerms = termsForStage(terms, stage);
     this.stageTitle = pack.stages.find((item) => item.stage === stage)?.title ?? "";
     this.bestKey = STORAGE_KEYS.best(pack.id, stage);
     this.termById = new Map(terms.map((term) => [term.id, term]));
     this.theme = loadTheme(storage);
     this.ctx = { rng: Math.random, mode: this.mode };
-    // 시작 화면 뒤 Canvas에는 빈 판을 그린다 (카운트다운 숫자가 나오지 않는 상태)
-    this.state = { ...createGame([], Math.random), status: "stageClear" };
-    this.hud = new Hud(this.stageTitle, () => this.toggleTheme());
+    this.state = idleState();
+    this.prevState = this.state;
+    this.hud = new Hud(this.stageTitle, {
+      onToggleTheme: () => this.toggleTheme(),
+      onToggleSfx: () => this.toggleSound("sfx"),
+      onToggleBgm: () => this.toggleSound("bgm"),
+    });
+  }
+
+  private toggleSound(kind: "sfx" | "bgm"): void {
+    const next = !this.sound.enabled[kind];
+    if (kind === "sfx") this.sound.setSfx(next);
+    else this.sound.setBgm(next);
+    this.options.storage.set(STORAGE_KEYS[kind], next ? "on" : "off");
   }
 
   run(): void {
@@ -99,23 +144,22 @@ export class GameApp {
     });
     this.ctx = { rng, mode: this.mode };
     this.state = createGame(round.questions, rng);
+    // 이전 판의 바닥·점수와 비교하지 않도록 "빈 판 → 카운트다운"으로 시작한다
+    this.prevState = { ...this.state, status: "stageClear" };
+    this.effects = createEffects();
     this.phase = "playing";
     this.summary = null;
     this.reviewTermId = null;
   }
 
   private finishGame(): void {
-    const best = this.readBest();
-    const newBest = this.state.score > best;
-    if (newBest) this.options.storage.set(this.bestKey, String(this.state.score));
-    this.summary = {
-      cleared: this.state.status === "stageClear",
-      score: this.state.score,
-      best: Math.max(best, this.state.score),
-      newBest,
-      maxCombo: this.state.maxCombo,
-      wrongTerms: this.state.wrongTermIds.flatMap((id) => this.termById.get(id) ?? []),
-    };
+    const summary = createEndSummary(this.state, this.readBest(), this.termById);
+    if (summary.newBest) this.options.storage.set(this.bestKey, String(summary.score));
+    // 판 클리어는 이벤트로 꽃가루가 나오므로, 게임 오버 신기록일 때만 여기서 뿌린다
+    if (summary.newBest && !summary.cleared) {
+      this.effects = confetti(this.effects, Math.round(CONFETTI_COUNT * this.motionScale), Math.random);
+    }
+    this.summary = summary;
     this.phase = "ended";
   }
 
@@ -207,6 +251,9 @@ export class GameApp {
   }
 
   private bindEvents(): void {
+    // 브라우저는 사용자 입력이 있어야 소리를 허용하므로 첫 입력 때 소리를 깨운다
+    window.addEventListener("keydown", () => this.sound.unlock());
+    window.addEventListener("pointerdown", () => this.sound.unlock());
     window.addEventListener("keydown", (event) => this.onKeyDown(event));
     this.options.canvas.addEventListener("click", (event) => this.onCanvasClick(event));
     document.addEventListener("visibilitychange", () => {
@@ -220,11 +267,24 @@ export class GameApp {
     this.lastFrame = now;
     if (this.phase === "playing") {
       this.state = tick(this.state, dt, this.ctx);
+      this.react();
       if (this.state.status === "stageClear" || this.state.status === "gameOver") this.finishGame();
     }
-    this.renderer.render(this.state, this.theme);
-    this.hud.update(this.state, Math.max(this.readBest(), this.state.score), this.theme);
+    this.effects = updateEffects(this.effects, dt);
+    this.sound.updateBgm(this.phase === "playing" && MUSIC_STATUSES.has(this.state.status), this.state.speedMultiplier);
+    this.renderer.render({ state: this.state, theme: this.theme, effects: this.effects, motionScale: this.motionScale, nowMs: now });
+    const { sfx, bgm } = this.sound.enabled;
+    this.hud.update({ state: this.state, best: Math.max(this.readBest(), this.state.score), theme: this.theme, sfx, bgm });
     this.syncView();
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /** 지난 프레임 이후 일어난 일(이벤트)에 소리와 연출로 반응한다 (Design game-polish 1장) */
+  private react(): void {
+    for (const event of deriveEvents(this.prevState, this.state)) {
+      this.sound.play(event);
+      this.effects = applyEvent(this.effects, event, this.state, this.motionScale, Math.random);
+    }
+    this.prevState = this.state;
   }
 }

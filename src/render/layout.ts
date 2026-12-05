@@ -26,10 +26,6 @@ export function blockRect(state: GameState): Rect | null {
   return { x, y, width, height };
 }
 
-export function floorTop(state: GameState): number {
-  return FIELD_HEIGHT - state.floorRows * ROW_HEIGHT;
-}
-
 function inside(rect: Rect, px: number, py: number): boolean {
   return px >= rect.x && px <= rect.x + rect.width && py >= rect.y && py <= rect.y + rect.height;
 }

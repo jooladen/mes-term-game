@@ -53,5 +53,7 @@ export function createBrowserStorage(getBackend: () => WebStorageLike): StorageP
 
 export const STORAGE_KEYS = {
   theme: "mtg.theme",
+  sfx: "mtg.sfx",
+  bgm: "mtg.bgm",
   best: (packId: string, stage: number) => `mtg.best.${packId}.${stage}`,
 } as const;

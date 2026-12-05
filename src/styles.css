@@ -1,3 +1,47 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* 오버레이 등장: 투명 → 불투명 + 살짝 커지며 (Design game-polish 6장) */
+@keyframes panel-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 등급 도장: 크게 회전하며 떨어져 제자리에 쾅 */
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(3) rotate(-25deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.9) rotate(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-12deg);
+  }
+}
+
+.panel-pop {
+  animation: panel-pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.grade-stamp {
+  animation: stamp 520ms 250ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-pop,
+  .grade-stamp {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+}

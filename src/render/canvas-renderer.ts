@@ -1,131 +1,43 @@
 import { COUNTDOWN_MS, FEEDBACK_MS, LANE_COUNT, MS_PER_SECOND } from "../core/constants";
-import type { GameState, Theme } from "../core/types";
-import {
-  BLOCK_PADDING,
-  CANVAS,
-  FIELD_HEIGHT,
-  LABEL_AREA_HEIGHT,
-  LANE_WIDTH,
-  blockRect,
-  floorTop,
-} from "./layout";
+import type { GameState, QuestionKind, Theme } from "../core/types";
+import { SQUASH_LIFE_MS, drawEffects, type Effects } from "./effects";
+import { BLOCK_PADDING, CANVAS, FIELD_HEIGHT, LABEL_AREA_HEIGHT, LANE_WIDTH, ROW_HEIGHT, blockRect } from "./layout";
+import { PALETTES, type Palette } from "./palette";
+import { FONT_FAMILY, drawCenteredLines, wrapText } from "./text";
 
-type Palette = {
-  background: string;
-  laneLine: string;
-  laneActive: string;
-  floor: string;
-  floorStripe: string;
-  block: string;
-  blockText: string;
-  label: string;
-  labelText: string;
-  labelNumber: string;
-  correct: string;
-  wrong: string;
-  countdown: string;
-};
-
-const PALETTES: Record<Theme, Palette> = {
-  dark: {
-    background: "#0f172a",
-    laneLine: "#1e293b",
-    laneActive: "rgba(56, 189, 248, 0.10)",
-    floor: "#334155",
-    floorStripe: "#475569",
-    block: "#38bdf8",
-    blockText: "#0f172a",
-    label: "#1e293b",
-    labelText: "#e2e8f0",
-    labelNumber: "#94a3b8",
-    correct: "#22c55e",
-    wrong: "#ef4444",
-    countdown: "#f8fafc",
-  },
-  light: {
-    background: "#f8fafc",
-    laneLine: "#e2e8f0",
-    laneActive: "rgba(2, 132, 199, 0.10)",
-    floor: "#cbd5e1",
-    floorStripe: "#94a3b8",
-    block: "#0284c7",
-    blockText: "#ffffff",
-    label: "#e2e8f0",
-    labelText: "#0f172a",
-    labelNumber: "#475569",
-    correct: "#16a34a",
-    wrong: "#dc2626",
-    countdown: "#0f172a",
-  },
-};
-
-const FONT_FAMILY = "'Pretendard', 'Malgun Gothic', system-ui, sans-serif";
 const BLOCK_FONT_PX = 15;
 const LABEL_FONT_PX = 14;
 const COUNTDOWN_FONT_PX = 96;
-const LINE_GAP = 4;
 /** "설비 모니터링의 Input은?"처럼 3줄이 되는 문구가 있어 3줄까지 허용 (블록 높이 1.4행 ≈ 63px 안에 들어감) */
 const BLOCK_MAX_LINES = 3;
 const LABEL_MAX_LINES = 3;
 const SHAKE_PX = 8;
 const SHAKE_FREQ = 0.06;
 const STRIPE_STEP = 12;
+const GRID_SIZE = 40;
+const GRID_SPEED = 0.02; // px/ms
+const FLOOR_EASE_PER_MS = 0.012;
+const SQUASH_AMOUNT = 0.18;
+const BADGE_FONT_PX = 9;
+const COUNTDOWN_PULSE = 0.5;
 
-/** 한 단어가 칸보다 넓을 때만 글자 단위로 쪼갠다 */
-function splitLongWord(ctx: CanvasRenderingContext2D, word: string, maxWidth: number): string[] {
-  if (ctx.measureText(word).width <= maxWidth) return [word];
-  const pieces: string[] = [];
-  let piece = "";
-  for (const char of word) {
-    if (piece !== "" && ctx.measureText(piece + char).width > maxWidth) {
-      pieces.push(piece);
-      piece = "";
-    }
-    piece += char;
-  }
-  return piece ? [...pieces, piece] : pieces;
-}
-
-/**
- * 띄어쓰기 단위로 줄을 나눈다 ("시정조치 보고서" → "시정조치" / "보고서").
- * 최대 줄 수를 넘으면 마지막 줄 끝을 …로 줄인다.
- */
-function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
-  const words = text.split(" ").filter(Boolean).flatMap((word) => splitLongWord(ctx, word, maxWidth));
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      line = candidate;
-      continue;
-    }
-    if (line) lines.push(line);
-    line = word;
-  }
-  if (line) lines.push(line);
-  if (lines.length <= maxLines) return lines;
-  const kept = lines.slice(0, maxLines);
-  kept[maxLines - 1] = `${(kept[maxLines - 1] ?? "").slice(0, -1)}…`;
-  return kept;
-}
-
-function drawCenteredLines(
-  ctx: CanvasRenderingContext2D,
-  lines: string[],
-  centerX: number,
-  centerY: number,
-  fontPx: number,
-): void {
-  const lineHeight = fontPx + LINE_GAP;
-  const startY = centerY - ((lines.length - 1) * lineHeight) / 2;
-  lines.forEach((text, index) => ctx.fillText(text, centerX, startY + index * lineHeight));
-}
+export type RenderFrame = {
+  state: GameState;
+  theme: Theme;
+  effects: Effects;
+  motionScale: number;
+  nowMs: number;
+};
 
 export class CanvasRenderer {
   private readonly ctx: CanvasRenderingContext2D;
+  private shownFloor = 0;
+  private lastNow = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly badgeLabels: Record<QuestionKind, string>,
+  ) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas 2D를 사용할 수 없습니다");
     this.ctx = ctx;
@@ -140,47 +52,72 @@ export class CanvasRenderer {
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
-  render(state: GameState, theme: Theme): void {
+  render(frame: RenderFrame): void {
+    const { state, theme, effects, nowMs } = frame;
     const palette = PALETTES[theme];
+    const dt = this.lastNow ? nowMs - this.lastNow : 0;
+    this.lastNow = nowMs;
+    // 바닥은 실제 높이로 부드럽게 따라간다 (Design game-polish 6장)
+    this.shownFloor += (state.floorRows - this.shownFloor) * Math.min(1, dt * FLOOR_EASE_PER_MS);
+
     const ctx = this.ctx;
     ctx.save();
-    ctx.fillStyle = palette.background;
-    ctx.fillRect(0, 0, CANVAS.width, CANVAS.height);
-    ctx.translate(this.shakeOffset(state), 0);
+    this.drawBackground(palette, nowMs);
+    ctx.translate(this.shakeOffset(state, frame.motionScale), 0);
     this.drawLanes(state, palette);
-    this.drawFloor(state, palette);
+    this.drawFloor(palette);
     this.drawLabels(state, palette);
-    this.drawBlock(state, palette);
+    this.drawBlock(state, palette, effects);
     ctx.restore();
+    drawEffects(ctx, effects);
     if (state.status === "countdown") this.drawCountdown(state, palette);
   }
 
-  private shakeOffset(state: GameState): number {
+  private shakeOffset(state: GameState, motionScale: number): number {
     const feedback = state.feedback;
-    if (!feedback || feedback.correct) return 0;
+    if (!feedback || feedback.correct || motionScale < 1) return 0;
     const strength = feedback.remainingMs / FEEDBACK_MS.wrong;
     return Math.sin(feedback.remainingMs * SHAKE_FREQ) * SHAKE_PX * strength;
   }
 
-  private drawLanes(state: GameState, palette: Palette): void {
+  private drawBackground(palette: Palette, nowMs: number): void {
     const ctx = this.ctx;
-    const activeLane = state.current?.lane ?? null;
-    for (let lane = 0; lane < LANE_COUNT; lane++) {
-      if (lane === activeLane && state.status === "falling") {
-        ctx.fillStyle = palette.laneActive;
-        ctx.fillRect(lane * LANE_WIDTH, 0, LANE_WIDTH, FIELD_HEIGHT);
-      }
-      if (lane > 0) {
-        ctx.fillStyle = palette.laneLine;
-        ctx.fillRect(lane * LANE_WIDTH - 1, 0, 2, FIELD_HEIGHT);
-      }
+    const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS.height);
+    gradient.addColorStop(0, palette.bgTop);
+    gradient.addColorStop(1, palette.bgBottom);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, CANVAS.width, CANVAS.height);
+    // 천천히 아래로 흐르는 격자 — 컨베이어 느낌
+    const offset = (nowMs * GRID_SPEED) % GRID_SIZE;
+    ctx.strokeStyle = palette.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = offset - GRID_SIZE; y < FIELD_HEIGHT; y += GRID_SIZE) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS.width, y);
     }
+    for (let x = 0; x <= CANVAS.width; x += GRID_SIZE) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, FIELD_HEIGHT);
+    }
+    ctx.stroke();
   }
 
-  private drawFloor(state: GameState, palette: Palette): void {
-    if (state.floorRows === 0) return;
+  private drawLanes(state: GameState, palette: Palette): void {
+    const lane = state.current?.lane;
+    if (lane == null || state.status !== "falling") return;
     const ctx = this.ctx;
-    const top = floorTop(state);
+    const gradient = ctx.createLinearGradient(0, 0, 0, FIELD_HEIGHT);
+    gradient.addColorStop(0, "rgba(0,0,0,0)");
+    gradient.addColorStop(1, palette.laneActive);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(lane * LANE_WIDTH, 0, LANE_WIDTH, FIELD_HEIGHT);
+  }
+
+  private drawFloor(palette: Palette): void {
+    if (this.shownFloor < 0.01) return;
+    const ctx = this.ctx;
+    const top = FIELD_HEIGHT - this.shownFloor * ROW_HEIGHT;
     ctx.fillStyle = palette.floor;
     ctx.fillRect(0, top, CANVAS.width, FIELD_HEIGHT - top);
     ctx.save();
@@ -196,9 +133,11 @@ export class CanvasRenderer {
       ctx.stroke();
     }
     ctx.restore();
+    ctx.fillStyle = palette.wrong;
+    ctx.fillRect(0, top, CANVAS.width, 2);
   }
 
-  private labelColor(lane: number, state: GameState, palette: Palette): string {
+  private labelFill(lane: number, state: GameState, palette: Palette): string {
     const feedback = state.feedback;
     if (!feedback) return palette.label;
     if (lane === feedback.answerIndex) return palette.correct;
@@ -209,6 +148,7 @@ export class CanvasRenderer {
   private drawLabels(state: GameState, palette: Palette): void {
     const ctx = this.ctx;
     const choices = state.current?.question.choices ?? [];
+    const activeLane = state.status === "falling" ? state.current?.lane : null;
     const top = FIELD_HEIGHT + BLOCK_PADDING;
     const height = LABEL_AREA_HEIGHT - BLOCK_PADDING * 2;
     ctx.textAlign = "center";
@@ -216,47 +156,98 @@ export class CanvasRenderer {
     for (let lane = 0; lane < LANE_COUNT; lane++) {
       const x = lane * LANE_WIDTH + BLOCK_PADDING;
       const width = LANE_WIDTH - BLOCK_PADDING * 2;
-      ctx.fillStyle = this.labelColor(lane, state, palette);
+      const active = lane === activeLane;
+      ctx.save();
+      ctx.shadowColor = active ? palette.shadow : "transparent";
+      ctx.shadowBlur = active ? 16 : 0;
+      ctx.fillStyle = this.labelFill(lane, state, palette);
       ctx.beginPath();
-      ctx.roundRect(x, top, width, height, 8);
+      ctx.roundRect(x, top, width, height, 10);
       ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = active ? palette.labelBorderActive : palette.labelBorder;
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.stroke();
       ctx.fillStyle = palette.labelNumber;
-      ctx.font = `600 12px ${FONT_FAMILY}`;
+      ctx.font = `700 12px ${FONT_FAMILY}`;
       ctx.fillText(String(lane + 1), x + 12, top + 12);
       const choice = choices[lane];
       if (!choice) continue;
       ctx.fillStyle = palette.labelText;
       ctx.font = `600 ${LABEL_FONT_PX}px ${FONT_FAMILY}`;
-      const lines = wrapText(ctx, choice, width - 12, LABEL_MAX_LINES);
-      drawCenteredLines(ctx, lines, x + width / 2, top + height / 2 + 4, LABEL_FONT_PX);
+      drawCenteredLines(ctx, wrapText(ctx, choice, width - 12, LABEL_MAX_LINES), x + width / 2, top + height / 2 + 4, LABEL_FONT_PX);
     }
   }
 
-  private drawBlock(state: GameState, palette: Palette): void {
+  private drawBlock(state: GameState, palette: Palette, effects: Effects): void {
     const rect = blockRect(state);
     const current = state.current;
     if (!rect || !current) return;
     const ctx = this.ctx;
+    const squash = (effects.squashMs / SQUASH_LIFE_MS) * SQUASH_AMOUNT;
+    ctx.save();
+    // 아래쪽 가운데를 기준으로 착지 찌그러짐
+    ctx.translate(rect.x + rect.width / 2, rect.y + rect.height);
+    ctx.scale(1 + squash, 1 - squash);
+    ctx.translate(-rect.width / 2, -rect.height);
     const feedback = state.feedback;
-    ctx.fillStyle = feedback ? (feedback.correct ? palette.correct : palette.wrong) : palette.block;
+    const gradient = ctx.createLinearGradient(0, 0, 0, rect.height);
+    gradient.addColorStop(0, feedback ? (feedback.correct ? palette.correct : palette.wrong) : palette.blockTop);
+    gradient.addColorStop(1, feedback ? (feedback.correct ? palette.correct : palette.wrong) : palette.blockBottom);
+    ctx.shadowColor = palette.shadow;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = gradient;
     ctx.beginPath();
-    ctx.roundRect(rect.x, rect.y, rect.width, rect.height, 10);
+    ctx.roundRect(0, 0, rect.width, rect.height, 12);
     ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = palette.blockGloss;
+    ctx.beginPath();
+    ctx.roundRect(4, 3, rect.width - 8, rect.height * 0.32, 8);
+    ctx.fill();
+    this.drawBadge(current.question.kind, rect.width, palette);
     ctx.fillStyle = palette.blockText;
-    ctx.font = `700 ${BLOCK_FONT_PX}px ${FONT_FAMILY}`;
+    ctx.font = `800 ${BLOCK_FONT_PX}px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const lines = wrapText(ctx, current.question.prompt, rect.width - 10, BLOCK_MAX_LINES);
-    drawCenteredLines(ctx, lines, rect.x + rect.width / 2, rect.y + rect.height / 2, BLOCK_FONT_PX);
+    drawCenteredLines(ctx, lines, rect.width / 2, rect.height / 2 + 3, BLOCK_FONT_PX);
+    ctx.restore();
+  }
+
+  /** 문제 종류 배지 — 블록 위쪽 가장자리에 걸쳐 붙는다 */
+  private drawBadge(kind: QuestionKind, blockWidth: number, palette: Palette): void {
+    const ctx = this.ctx;
+    const label = this.badgeLabels[kind];
+    ctx.font = `800 ${BADGE_FONT_PX}px ${FONT_FAMILY}`;
+    const width = ctx.measureText(label).width + 10;
+    ctx.fillStyle = palette.badgeBg;
+    ctx.beginPath();
+    ctx.roundRect((blockWidth - width) / 2, -7, width, 13, 6);
+    ctx.fill();
+    ctx.fillStyle = palette.badgeText;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, blockWidth / 2, 0);
   }
 
   private drawCountdown(state: GameState, palette: Palette): void {
     const ctx = this.ctx;
     const seconds = Math.min(COUNTDOWN_MS / MS_PER_SECOND, Math.ceil(state.countdownMs / MS_PER_SECOND));
+    // 각 초가 시작될 때 크게 → 원래 크기로 (펀치)
+    const fraction = (state.countdownMs % MS_PER_SECOND) / MS_PER_SECOND;
+    const scale = 1 + COUNTDOWN_PULSE * fraction ** 2;
+    ctx.save();
+    ctx.translate(CANVAS.width / 2, FIELD_HEIGHT / 2);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = 0.4 + 0.6 * (1 - fraction);
     ctx.fillStyle = palette.countdown;
-    ctx.font = `800 ${COUNTDOWN_FONT_PX}px ${FONT_FAMILY}`;
+    ctx.shadowColor = palette.shadow;
+    ctx.shadowBlur = 30;
+    ctx.font = `900 ${COUNTDOWN_FONT_PX}px ${FONT_FAMILY}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(Math.max(1, seconds)), CANVAS.width / 2, FIELD_HEIGHT / 2);
+    ctx.fillText(String(Math.max(1, seconds)), 0, 0);
+    ctx.restore();
   }
 }

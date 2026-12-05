@@ -1,3 +1,4 @@
+import type { Grade } from "../core/grade";
 import type { Category, Term } from "../core/types";
 import { t, type MessageKey } from "./i18n";
 
@@ -34,8 +35,30 @@ function button(label: string, onClick: () => void, className = BUTTON): HTMLBut
 }
 
 function panel(children: HTMLElement[]): HTMLElement {
-  return el("div", PANEL, "", children);
+  return el("div", `${PANEL} panel-pop`, "", children);
 }
+
+const COUNT_UP_MS = 800;
+
+/** 결과 점수를 0부터 최종값까지 올린다 (Design game-polish 6장) */
+function countUp(node: HTMLElement, format: (value: number) => string, target: number): void {
+  const started = performance.now();
+  const step = (now: number): void => {
+    const t = Math.min(1, (now - started) / COUNT_UP_MS);
+    const eased = 1 - (1 - t) ** 3;
+    node.textContent = format(Math.round(target * eased));
+    if (t < 1) requestAnimationFrame(step);
+  };
+  node.textContent = format(0);
+  requestAnimationFrame(step);
+}
+
+const GRADE_COLORS: Record<Grade, string> = {
+  S: "text-amber-400 border-amber-400",
+  A: "text-emerald-400 border-emerald-400",
+  B: "text-sky-400 border-sky-400",
+  C: "text-slate-400 border-slate-400",
+};
 
 export function startScreen(stageTitle: string, onStart: () => void): HTMLElement {
   return panel([
@@ -93,22 +116,41 @@ export type EndSummary = {
   newBest: boolean;
   maxCombo: number;
   wrongTerms: Term[];
+  grade: Grade;
+  accuracyPercent: number;
 };
+
+/** 등급 도장 — 오른쪽 위에 비스듬히 찍힌다 */
+function gradeStamp(grade: Grade): HTMLElement {
+  const stamp = el(
+    "div",
+    `grade-stamp absolute right-5 top-4 flex h-20 w-20 flex-col items-center justify-center rounded-full border-4 ${GRADE_COLORS[grade]}`,
+  );
+  stamp.append(el("span", "text-4xl font-black leading-none", grade), el("span", "text-[10px] font-bold", t("end.grade")));
+  stamp.setAttribute("aria-label", `${t("end.grade")} ${grade}`);
+  return stamp;
+}
 
 export function endScreen(summary: EndSummary, onReview: (term: Term) => void, onRetry: () => void): HTMLElement {
   const wrongList =
     summary.wrongTerms.length === 0
       ? [el("p", "text-sm text-slate-500 dark:text-slate-400", t("end.noWrong"))]
       : [el("div", "flex flex-wrap gap-2", "", summary.wrongTerms.map((term) => button(term.name, () => onReview(term), SUB_BUTTON)))];
-  return panel([
-    el("h2", "text-3xl font-extrabold", summary.cleared ? t("end.clear") : t("end.over")),
-    el("p", "mt-3 text-xl font-bold", t("end.score", { score: summary.score })),
+  const scoreLine = el("p", "mt-3 text-xl font-bold tabular-nums");
+  countUp(scoreLine, (value) => t("end.score", { score: value }), summary.score);
+  const root = panel([
+    el("h2", "text-3xl font-extrabold pr-24", summary.cleared ? t("end.clear") : t("end.over")),
+    scoreLine,
+    el("p", "text-slate-600 dark:text-slate-400", t("end.accuracy", { accuracy: summary.accuracyPercent })),
     el("p", "text-slate-600 dark:text-slate-400", `${t("end.best", { best: summary.best })}${summary.newBest ? ` · ${t("end.newBest")}` : ""}`),
     el("p", "text-slate-600 dark:text-slate-400", t("end.maxCombo", { maxCombo: summary.maxCombo })),
     el("h3", "mt-4 mb-2 font-semibold", t("end.wrongTitle")),
     ...wrongList,
     button(t("end.retry"), onRetry),
   ]);
+  root.classList.add("relative");
+  root.append(gradeStamp(summary.grade));
+  return root;
 }
 
 export function errorScreen(errors: readonly string[]): HTMLElement {
