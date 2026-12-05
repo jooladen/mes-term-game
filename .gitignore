@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.bkit/runtime/
+.bkit/audit/
+.bkit/decisions/
+.bkit/checkpoints/
+*.log
+.env
+.env.*
