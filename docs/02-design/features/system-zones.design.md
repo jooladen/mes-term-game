@@ -23,5 +23,9 @@
 | MES 이름표 | `baseRow` 오른쪽 끝, 하늘색 글 "🏭 MES" (`text-sky-600 dark:text-sky-300`), `data-mes`. 사슬에 MES 칸이 하나라도 있을 때만 |
 | 이름표 글 | 시스템 이름이라 한·영 같음 → i18n 키 없이 상수 |
 
+## 2-1. 정정 (v0.7.4 is-gate)
+- **IS 구역은 틀렸다** — S2 수신은 MES 버튼(MES가 IS에 GET → MES DB의 `IF_PROD_ORDER`). IS는 칸이 아니라 S0 ▶ S2 사이 **관문**으로 바뀜 (`docs/02-design/features/is-gate.design.md`)
+- `ZONES`는 ERP만 남음. MES 이름표·간격(`-m-0.5 sm:-m-1`)은 그대로
+
 ## 3. 문서
 - erp-zone Design 2장 `erpZone` → 이 문서 2장 `systemZone`으로 대체 표시

@@ -115,6 +115,7 @@
 5. [x] **판 진행 표시 + 끝 한 박자** — "남은 n" 배지, 끝나면 1초 "🎉 ○○ 클리어!", 결과 제목에 판 이름 (준 "화면이 죽는 느낌", 분석 `round-feedback.analysis.md`)
 6. [x] **ERP 구역** — S0 오더생성 둘레에 🏢 ERP 점선 구역, ★ 봉투도 그곳으로 (준 "S0과 ERP 거리가 저렇게 되도 되나?", 분석 `erp-zone.analysis.md`)
 7. [x] **시스템 경계 ERP → IS → MES** — S2 수신 둘레 🔗 IS 구역, 나머지 위 🏭 MES 이름표 (준 "IS(CPI)표시로 테두리 하나더", 분석 `system-zones.analysis.md`)
+8. [x] **IS 관문 (정정)** — IS는 버튼이 아니라 S0 ▶ S2 사이 관문, S2 수신은 MES, ★ 봉투 MES → IS → ERP (준 "MES는 IS하고만 통신하는데?", 분석 `is-gate.analysis.md`)
 
 ## v0.3 여러 판 + 학습 보조 — 통과 기준: 3판까지 끊김 없이 진행
 
