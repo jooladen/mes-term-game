@@ -96,6 +96,21 @@
 | `app.ts` | phase에 `map` 추가: 지도 → 칸 플레이 → 지도. 기존 타이틀은 "용어 연습장"으로 |
 | `PackSession` | 칸별 별·도감 저장 |
 
+## 7-1. 구현 중 변경 (2026-12-05, 분석에서 대조)
+
+| # | Design 원문 | 구현 | 이유 |
+|---|---|---|---|
+| C1 | 3장 "결과 화면 대신 지도로 돌아가 토큰 이동 → 결과는 지도 위 토스트" | **결과 화면 유지**(틀린 카드 복습 때문). 대신 버튼이 "공장 지도로 (Esc)", 최고 점수 줄 자리에 **"받은 별 ★★☆"**(사건은 "해결/미해결"). 지도로 돌아가면 토큰 이동 | 틀린 카드를 눌러 다시 보는 흐름(카드 학습 루프)을 잃지 않기 위해. 지도에는 최고 점수가 없어 "신기록"이 매번 뜨는 문제도 막음 |
+| C2 | 1장 "다 밝혔으면 ▶ 다음 바퀴" | 바퀴를 다 밝히는 순간 다음 바퀴가 지도에 나타나고, 버튼은 그 바퀴의 **새 칸**("▶ 다음 칸: S3 점검")을 가리킴. 마지막엔 "▶ 다음 사건: …", 완주하면 "🏆 공장 완주!" | 버튼이 늘 "다음에 할 칸 하나"를 말해 주는 편이 단순 |
+| C3 | 3장 needs 문구 "불출에 필요한 것?", 오답 = 다른 칸 needs | 문구 "S3 불출 ← 직접 필요한 것?". 오답 1순위 = **이 버튼이나 뒤 버튼이 만드는 것**(아직 없으므로 확실한 오답), 모자라면 다른 칸 재료 | 다른 칸 재료를 아무거나 오답으로 쓰면 "간접적으로는 그것도 필요한데?" 반론이 생김 |
+| C4 | 3장 next 오답 = 다른 칸 next | 정답과 **같은 단계(S4 등)로 시작하는** 다른 칸 next는 오답에서 뺌 | 점검·배치·불출의 다음이 모두 "S4 착수…"라 헷갈림 |
+| C5 | 3장 giver 문구 "BOM.QTY_PER는 누가?" | "BOM.QTY_PER ← 누가?" + 끝 괄호 설명은 블록에서 뺌("INSPECTION.PASS_QTY (합격 수량)" → "INSPECTION.PASS_QTY") | 블록은 3줄까지 — 괄호까지 넣으면 "← 누가?"가 잘림. 전체는 카드에 있음 |
+| C6 | 5장 사건 문제 | `inc-recv-missing`: diag-erp-only · recv-missing-flag · recv-missing-retry · recv-missing-fix / `inc-mes-only`: diag-mes-only · send-500 · send-retry-count / `inc-twice`: diag-twice · **send-p-stuck** · send-p-reset-risk · send-p-first / `inc-disabled`: light-why-disabled · light-released-open · **light-one-order** | 굵은 2개 추가: P 고착(두 번 들어가는 원인), 한 번에 1개 진행(버튼이 안 눌리는 원인). 2장 "(5장)"은 5장 표의 4건이 맞음 |
+| C7 | 6장 저장 `mtg.dex.{팩}` · 7장 `PackSession`에 저장 | 별·사건·도감을 한 기록 `mtg.map.{팩}`에 저장, 담당은 새 `MapMode`(`src/map-mode.ts`) | 진행 세 가지가 함께 바뀌므로 한 번에 저장. PackSession은 연습장(팩·판) 전용으로 둠 |
+| C8 | 7장 구조 | 추가 파일: `content-loader/check-map.ts`(지도 교차 검사), `ui/button-card.ts`, `ui/dex-screen.ts`, `app-overlay.ts`(오버레이 연결 — app.ts 300줄 기준) | 파일 크기 기준 |
+| C9 | 2장 예시 id `s3-issue` | 칸 id는 `btn-issue` 형식 | `s3-issue`는 이미 직접 쓴 문제 id — 중복 검사에 걸림 |
+| C10 | (없음) | 지도 판에서는 보기 칸의 분류 아이콘을 끔 | 보기가 분류가 아니라서 "ERP" 칸에만 🏢가 붙는 착시 |
+
 ## 8. 구현 순서
 1. 버튼 카드 초안 10개 (`map.json`) — mes-plus2 `07-fourteen-buttons-dissected.md` 원문 기준 → **준 확정**
 2. `node-questions` + 검증 + 테스트

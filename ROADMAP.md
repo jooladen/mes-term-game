@@ -83,8 +83,9 @@
 - [x] Plan → `docs/01-plan/features/factory-map.plan.md`
 - [x] Design → `docs/02-design/features/factory-map.design.md`
 - [x] 준 Plan·Design 확인 ("좋아")
-- [ ] 버튼 카드 초안 10개 (mes-plus2 14버튼 해부 기준) → 준 확정
-- [ ] 구현 → 브라우저 확인 → 분석 100%
+- [x] 버튼 카드 초안 10개 (mes-plus2 14버튼 해부 기준) → 준 확정 ("확정")
+- [x] 구현 → 브라우저 확인 → 분석 100% (`docs/03-analysis/factory-map.analysis.md`)
+- [ ] 준 판정: 첫 화면을 보고 "다 해봐야겠다"가 나오는가
 
 ## v0.3 여러 판 + 학습 보조 — 통과 기준: 3판까지 끊김 없이 진행
 

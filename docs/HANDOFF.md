@@ -22,11 +22,11 @@
 
 | 항목 | 값 |
 |---|---|
-| 플레이 | https://mes-term-game.vercel.app (v0.1 상태. **push 대기 커밋 8개**) |
+| 플레이 | https://mes-term-game.vercel.app (v0.1 상태. **push 대기 커밋 다수** — `git log origin/main..`) |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
-| 로컬 | `pnpm dev --port 5193` → http://localhost:5193 |
-| 테스트 | 120개 통과, core 커버리지 98.8% |
-| 팩 | `mes-basic`(MES 기본 용어 30) · `dev-core`(개발자 필수: 1판 16 · 2판 17 · 3판 17 문제 + 4판 용어 20) |
+| 로컬 | `pnpm dev --port 5193` → http://localhost:5193 (첫 화면 = 공장 지도) |
+| 테스트 | 140개 통과, core 커버리지 98.6% |
+| 팩 | `mes-basic`(MES 기본 용어 30) · `dev-core`(개발자 필수: 1판 16 · 2판 17 · 3판 17 문제 + 4판 용어 20 + **공장 지도 `map.json`** 칸 10 · 사건 4) |
 
 ### 버전별 완료 (전부 Plan → Design → 분석 100%)
 | 버전 | 기능 | 문서 (`docs/`) |
@@ -36,23 +36,21 @@
 | v0.3-A | 타이틀·칸 아이콘·Pretendard 내장·팩 브랜드 | `*/first-impression.*` |
 | v0.4 | 개발자 필수 팩, 직접 쓴 문제지, 팩 선반·판 버튼, ERP·IS·MES 칩·★·흐름 그림 | `*/dev-core-pack.*` |
 | — | 용어 30개 전수 검사 | `03-analysis/terms-audit.md` |
+| v0.5 | **공장 지도**: 첫 화면 = 지도 + "▶ 다음 칸", 칸 = 버튼 카드 4종 질문(손에 쥐는 것·필요한 것·누가·다음) + 연결 문제, 1·2바퀴 + 사건 파일, 🚚 AUFNR 토큰·✉️ 봉투, 용어 도감, 기존 화면 = "용어 연습장" | `*/factory-map.*` (Design 7-1장 = 구현 중 변경 10건) |
 
-## 2. 다음 작업: v0.5 공장 지도 (factory-map)
+## 2. 다음 작업
 
-**왜**: v0.4까지 판이 따로 놀고 첫 화면이 복잡해 "도망가고 싶다"(준, 2026-12-05).
-**무엇**: 판 목록 → **공장 지도 1장**. 칸 하나 = 버튼 하나 = 약 1분. 필수1·2·3 = 1·2·3바퀴. 재미 3개(오더 토큰, 사건 파일, 용어 도감).
-- Plan: `docs/01-plan/features/factory-map.plan.md` — **준 승인 완료**
-- Design: `docs/02-design/features/factory-map.design.md` — **준 승인 완료**
-- 승인된 결정: 칸은 모두 클릭 가능, 2·3바퀴는 앞 바퀴를 다 밝히면 나타남 ("새 버튼 3개가 공장에 들어왔습니다!")
-- **바로 시작할 일**: Design 8장 1번 — 버튼 카드 초안 10개(`content/packs/dev-core/map.json`)를 mes-plus2 `docs/learning/07-fourteen-buttons-dissected.md` 원문을 **직접 읽고** 작성 → 준에게 표로 보여 확정받기 → 2번부터 구현
-- 브라우저 확인은 필수 (claude-in-chrome 연결 여부 먼저 확인)
+1. **준 판정 (v0.5 통과 기준)**: http://localhost:5193 첫 화면을 보고 "다 해봐야겠다"가 나오는가. 아니면 무엇이 걸리는가
+2. 버튼 카드 10장 내용 확인 — 특히 "필요한 것" 오답이 실제로는 필요한 경우가 있는지 (`factory-map.analysis.md` 6장)
+3. "올려" → push (Vercel 자동 배포 후 브라우저로 확인)
+- 새 칸·사건 추가 = `content/packs/dev-core/map.json`만 수정. `pnpm validate:content`가 칸 id·연결 문제·"누가" 이름을 검사
 
 ## 3. 미결 사항 (준 확인 필요)
 
 | # | 내용 |
 |---|---|
 | 1 | dev-core 문제 50개 · 용어 20개 내용 확정 (특히 오답이 실제로 맞는 경우) |
-| 2 | 4판 `DELIVERED_YN` 소속: 앨리는 IS로 분류했으나 mes-plus2 `docs/learning/09.테이블 위치.md` 기준 SAP 쪽 테이블 칼럼일 수 있음 → 재확인 |
+| 2 | ~~4판 `DELIVERED_YN` 소속~~ → **ERP로 확정** (2026-12-05, 준 "확정"). ERP 오더 테이블의 칸, 값은 수신 tx A가 N → Y |
 | 3 | 문서 불일치: 작업지시 상태 3칸(mes-plus) vs 5칸(mes-plus2·3) / 재전송 E→Y vs E→P→Y / 생산입고가 SEND_HISTORY를 남기나 / PBT·비가동 입력 주체 → 앱 기준으로 가고 카드에 표시 |
 | 4 | 게임 이름 (지금 가칭 TERM DROP — `pack.json` `brand.title`만 바꾸면 됨) |
 | 5 | 배포: "올려"라고 하면 `git push` (Vercel 자동 배포 후 브라우저로 확인) |
@@ -60,12 +58,13 @@
 ## 4. 구조 한눈에
 
 ```
-content/packs/{팩}/pack.json · terms.json · questions.json   ← 콘텐츠 (팩 폴더 추가 = 새 게임)
+content/packs/{팩}/pack.json · terms.json · questions.json · map.json(선택)   ← 콘텐츠 (팩 폴더 추가 = 새 게임)
 content/i18n/ko.json                                          ← 화면 문구
 src/core/        게임 규칙 (순수 TS, 브라우저 모름): 문제 생성, 덱, 판정, 상태, 이벤트, 등급
 src/content-loader/  Zod 검증 + 교차 검사 (해설에 정답 없으면 오류), 팩 묶음(glob)
 src/audio/ src/render/ src/ui/ src/platform/   소리 · Canvas · HTML 화면 · 저장/입력
-src/app.ts (흐름) · pack-session.ts (팩·판 선택·기록) · play-content.ts (고른 판의 내용)
+src/app.ts (흐름) · app-overlay.ts (오버레이 연결) · pack-session.ts (연습장 팩·판 선택·기록) · play-content.ts (고른 판의 내용·카드)
+src/map-mode.ts (공장 지도: 칸·사건 문제, 결과 기록, 지도·도감 데이터) · map-progress.ts (별·바퀴·다음 칸 순수 계산)
 ```
 의존 방향: ui·render·audio·platform·content-loader → core. core는 아무것도 import하지 않음.
 
@@ -90,6 +89,8 @@ src/app.ts (흐름) · pack-session.ts (팩·판 선택·기록) · play-content
 | bkit 훅이 `reflog expire`·`gc`를 막음 | 필요 없으면 하지 말 것 (push는 도달 가능한 커밋만 보냄) |
 | `vercel login`은 셸마다 다름 | `! vercel login`(이 세션)으로. 웹 로그인 ≠ CLI 로그인 |
 | 문서끼리 다른 곳이 많음 (mes-plus/2/3) | 앱(mes-plus2·3) 기준, 다르면 준에게 묻기 |
+| 개발 서버에서 코드 수정 후 HMR로 앱이 두 개 떠 키가 두 번 먹음 (Esc가 카드 닫기 + 일시정지) | 이상하면 먼저 새로 고침 후 재현. 배포본과 무관 |
+| 지도 판에서 번호 키 = 그 칸으로 **바로 착지** | 번호 뒤에 스페이스를 또 누르면 다음 블록이 떨어짐 (테스트 조작 실수 주의) |
 
 ## 7. 참고 자료 위치
 
