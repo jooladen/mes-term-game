@@ -102,7 +102,7 @@
    - 확인할 것: 축소된 블록 글자가 읽히는가 (휴대폰 크기 브라우저로 실측)
 3. [x] **시뮬레이터 대조 검사** — `validate:content`가 mes-plus2 `index.html`의 `CREATE TABLE`(25개)·칼럼을 읽어, 카드에 적힌 `WORK_ORDER.PLAN_QTY` 같은 이름이 앱에 실제로 있는지 검사
 4. [x] **실습장 링크** — 버튼 카드에 "시뮬레이터에서 직접 눌러 보기". 시뮬레이터 공개 배포 OK (준)
-5. [ ] **영문판**
+5. [x] **영문판** — `dev-core-en`·`mes-basic-en` + EN/한 버튼 (분석 `docs/03-analysis/english-edition.analysis.md`)
    - 화면 문구 `content/i18n/en.json` + 언어 전환, 콘텐츠는 영문 팩(`dev-core-en`)으로 분리
    - 불출·착수 같은 말의 영어 표기는 회사마다 다름 → 용어표부터 확정
 

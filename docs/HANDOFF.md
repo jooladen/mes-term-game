@@ -24,9 +24,10 @@
 |---|---|
 | 플레이 | https://mes-term-game.vercel.app (**v0.5 공장 지도 배포됨**, 2026-12-05 브라우저 확인) |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
-| 로컬 | `pnpm dev --port 5193` → http://localhost:5193 (첫 화면 = 공장 지도) |
-| 테스트 | 140개 통과, core 커버리지 98.6% |
-| 팩 | `mes-basic`(MES 기본 용어 30) · `dev-core`(개발자 필수: 1판 16 · 2판 17 · 3판 17 문제 + 4판 용어 20 + **공장 지도 `map.json`** 칸 10 · 사건 4) |
+| 로컬 | `pnpm dev --port 5193` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
+| 테스트 | 159개 통과 |
+| 팩 | 한국어 `dev-core`(1판 19 · 2판 17 · 3판 17 문제 + 4판 용어 20 + 공장 지도 칸 11 · 사건 4) · `mes-basic`(용어 30) / 영어 `dev-core-en` · `mes-basic-en` (같은 구조) |
+| 배포 상태 | v0.5까지 배포됨. **v0.6(S1·모바일·대조 검사·실습장·영문판)은 로컬 커밋만** — "올려" 대기 |
 
 ### 버전별 완료 (전부 Plan → Design → 분석 100%)
 | 버전 | 기능 | 문서 (`docs/`) |
@@ -37,15 +38,18 @@
 | v0.4 | 개발자 필수 팩, 직접 쓴 문제지, 팩 선반·판 버튼, ERP·IS·MES 칩·★·흐름 그림 | `*/dev-core-pack.*` |
 | — | 용어 30개 전수 검사 | `03-analysis/terms-audit.md` |
 | v0.5 | **공장 지도**: 첫 화면 = 지도 + "▶ 다음 칸", 칸 = 버튼 카드 4종 질문(손에 쥐는 것·필요한 것·누가·다음) + 연결 문제, 1·2바퀴 + 사건 파일, 🚚 AUFNR 토큰·✉️ 봉투, 용어 도감, 기존 화면 = "용어 연습장" | `*/factory-map.*` (Design 7-1장 = 구현 중 변경 10건) |
+| v0.6 ① | S1 기준정보 칸 + S0 "SO 아님" 주의 줄 | `*/factory-map.*` (FM-09·10, Design 7-2, 분석 6-1) |
+| v0.6 ② | 모바일 화면 맞추기 (PC 그대로, 휴대폰은 축소 + 터치 ⏸) | `*/mobile-fit.*` |
+| v0.6 ③④ | 시뮬레이터 대조 검사 + 실습장 링크 (`/lab/`, `pnpm sync:lab`) | `*/simulator-link.*` |
+| v0.6 ⑤ | 영문판 (ISA-95·SAP 용어, 착수 = Chaksu, EN/한 버튼, 글자 크기 자동 맞춤) | `*/english-edition.*` |
 
 ## 2. 다음 작업
 
-1. **준 판정 (v0.5 통과 기준)**: https://mes-term-game.vercel.app 첫 화면을 보고 "다 해봐야겠다"가 나오는가. 아니면 무엇이 걸리는가
-2. 버튼 카드 10장 내용 확인 — 특히 "필요한 것" 오답이 실제로는 필요한 경우가 있는지 (`factory-map.analysis.md` 6장)
-3. 다음 배포도 준이 "올려"라고 할 때만 push (Vercel 자동 배포 후 브라우저로 확인)
-4. **v0.6 할 일 5개 — 준 확정 순서**: ① S1 기준정보 칸 → ② 모바일 화면 맞추기 → ③ 시뮬레이터 대조 검사 → ④ 실습장 링크 → ⑤ 영문판. 상세는 `ROADMAP.md` "v0.6 다음 할 일". mes-plus2 시뮬레이터(`Desktop/mes-plus2/index.html`, git 아님) 공개 배포 OK
-   - 휴대폰에서 "창을 키워 주세요"가 뜨는 것은 고장이 아님: 최소 화면 560×640 설계 (모바일은 Plan에서 미뤘던 범위)
-- 새 칸·사건 추가 = `content/packs/dev-core/map.json`만 수정. `pnpm validate:content`가 칸 id·연결 문제·"누가" 이름을 검사
+1. **"올려" 대기**: v0.6 5개가 로컬 커밋만 됨 → push하면 Vercel 배포. 배포 후 휴대폰·영어·`/lab/` 확인
+2. **준 판정**: 첫 화면 "다 해봐야겠다"인지 (v0.5 기준), 휴대폰에서 실제로 할 만한지
+3. 콘텐츠 확인: S1 카드·문제 3개, 영어 번역(특히 Chaksu 선택), 버튼 카드 "필요한 것" 오답
+- 새 칸·사건 추가 = `map.json`만 수정 (한국어·영어 둘 다). `pnpm validate:content`가 칸 id·연결 문제·"누가" 이름·**시뮬레이터 이름**을 검사
+- mes-plus2 시뮬레이터를 고치면 `pnpm sync:lab` → `public/lab/index.html` 다시 복사 (원본 `Desktop/mes-plus2/index.html`, git 아님)
 
 ## 3. 미결 사항 (준 확인 필요)
 
@@ -61,7 +65,8 @@
 
 ```
 content/packs/{팩}/pack.json · terms.json · questions.json · map.json(선택)   ← 콘텐츠 (팩 폴더 추가 = 새 게임)
-content/i18n/ko.json                                          ← 화면 문구
+content/i18n/ko.json · en.json                                ← 화면 문구 (같은 키, 팩은 pack.json "lang")
+public/lab/index.html                                         ← 실습장 = mes-plus2 시뮬레이터 사본 (pnpm sync:lab)
 src/core/        게임 규칙 (순수 TS, 브라우저 모름): 문제 생성, 덱, 판정, 상태, 이벤트, 등급
 src/content-loader/  Zod 검증 + 교차 검사 (해설에 정답 없으면 오류), 팩 묶음(glob)
 src/audio/ src/render/ src/ui/ src/platform/   소리 · Canvas · HTML 화면 · 저장/입력
@@ -76,7 +81,8 @@ src/map-mode.ts (공장 지도: 칸·사건 문제, 결과 기록, 지도·도�
 |---|---|
 | `pnpm dev --port 5193` | 개발 서버 |
 | `pnpm typecheck` · `pnpm test` · `pnpm coverage` | 검사 (typecheck가 lint 겸용) |
-| `pnpm validate:content` | 모든 팩 검증 (해설에 정답, 관계 문제, 빈 판, 글꼴 범위) |
+| `pnpm validate:content` | 모든 팩 검증 (해설에 정답, 관계 문제, 빈 판, 지도, 실습장 대조, 글꼴 범위) |
+| `pnpm sync:lab` | mes-plus2 시뮬레이터 → 실습장 사본 + 단계 이동 연결 코드 |
 | `pnpm build` | 정적 빌드 → `dist/` |
 
 ## 6. 함정 (실제로 당한 것)
@@ -93,6 +99,9 @@ src/map-mode.ts (공장 지도: 칸·사건 문제, 결과 기록, 지도·도�
 | 문서끼리 다른 곳이 많음 (mes-plus/2/3) | 앱(mes-plus2·3) 기준, 다르면 준에게 묻기 |
 | 개발 서버에서 코드 수정 후 HMR로 앱이 두 개 떠 키가 두 번 먹음 (Esc가 카드 닫기 + 일시정지) | 이상하면 먼저 새로 고침 후 재현. 배포본과 무관 |
 | 지도 판에서 번호 키 = 그 칸으로 **바로 착지** | 번호 뒤에 스페이스를 또 누르면 다음 블록이 떨어짐 (테스트 조작 실수 주의) |
+| **claude-in-chrome으로 창 크기를 바꾸면 준의 크롬 창이 그대로 작아짐** (2026-12-05 실제 발생) | 화면 크기·모바일 확인은 **Playwright**(별도 브라우저, `newContext({viewport, hasTouch, isMobile})`)로만. 준의 크롬은 건드리지 않음 |
+| Zod `trim()`이 끝 공백이 의미 있는 값("Prev button: ")을 망가뜨림 | 그런 필드는 trim 없이 (`schema.ts` previousPrefix) |
+| 영어는 같은 뜻이 한국어보다 넓음 | 새 문구는 실제 글꼴로 실측 (`render/text.fitText` 3줄 규칙, english-edition 분석 1장 방법) |
 
 ## 7. 참고 자료 위치
 
