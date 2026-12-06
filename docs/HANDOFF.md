@@ -28,17 +28,17 @@
 | Vercel | 지금 무료(Hobby) = **개인·비상업만**. 광고·결제·후원을 붙이려면 Pro(유료) 또는 다른 호스팅. 지금처럼 광고 없이는 문제없음 |
 | itch.io | 올리기 쉬움(우리 빌드 그대로: 상대 경로). 손님 = 인디 게이머라 판매처로는 약함 → **알리는 창구 + 후원**. 2026-12-06 **No payments**로 등록(결제 설정 전이라). 후원은 itch 결제 설정 뒤 `$0 or donate`로 |
 | 추천 판매 경로 | ① SI·제조 회사 신입 교육(B2B) ② 인프런 "MES 입문" 강의 + 실습 도구 ③ 크몽 교육 상품. 게임은 데모·간판 |
-| 문의 통로 | 지도 "만든 사람·문의" (`content/about.json`) — 지금은 GitHub·이슈만. 준 값 필요 |
+| 문의 통로 | 지도 "만든 사람·문의" (`content/about.json`) — **💬 카카오 오픈채팅**(2026-12-06, 방 이름 "TERM DROP(제조MES게임 개발 협의)", 주소는 `about.json`) · GitHub · 이슈. 이메일·전화는 아직 빈 칸 |
 
 ## 1. 현재 상태
 
 | 항목 | 값 |
 |---|---|
-| 플레이 | https://mes-term-game.vercel.app — **v0.8.0까지 배포됨** (2026-12-05, 배포 JS가 로컬 빌드와 같은 것 확인, og.png·manifest·sw.js 200) |
+| 플레이 | https://mes-term-game.vercel.app — **v0.8.0까지 배포됨** (2026-12-05, 배포 JS가 로컬 빌드와 같은 것 확인, og.png·manifest·sw.js 200). **v0.8.1(휴대폰 길 찾기)은 로컬에만** — 준 "푸시" 전 |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
-| itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html` |
+| itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html`. **첫날 숫자(2026-12-06, 준 Analytics 화면)**: Views 4 · Browser Plays 4 · 7d Impressions 139 (= itch 목록·검색에 표지가 보인 횟수, 클릭 아님) — 준 본인 확인분 포함, 일주일 뒤 비교 기준 |
 | 로컬 | `pnpm dev --port 5193 --strictPort --bypass-lock` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
-| 테스트 | **229개 통과** (파일 23개) · typecheck·validate·build 0 에러 |
+| 테스트 | **231개 통과** (파일 23개) · typecheck·validate·build 0 에러 |
 | 커밋 | 이 문서 갱신 직전까지 72개 (`836bf71`). 최신은 `git log --oneline -5` |
 | 팩 | 한국어 `dev-core`(연습장 1~4판 + **공장 지도: 칸 11 · 바퀴 2(7칸/10칸) · 사건 4**) · `mes-basic`(용어 30) / 영어 `dev-core-en` · `mes-basic-en` (같은 구조) |
 | 도감 | 카드 84장 |
@@ -71,6 +71,7 @@
 | v0.8.0-5 | 📅 오늘의 칸 · 🔥 연속 · 🏅 업적 10 · 🚨 사건 보스 연출 | `fun-pack` |
 | v0.8.0-6 | 홈 화면에 추가(PWA) + 오프라인 | `pwa` |
 | v0.8.0-7 | 화면 문구 170개 품질 테스트 | `polish` |
+| v0.8.1 | 처음 안내 [건너뛰기] + "?"로 다시 보기 (FS-04·05) / 연습장 [‹ 공장 지도로] + 지도 아래 링크 누르는 자리 32px + 만든 사람 상자가 보이게 굴림 (NT-01~03) | `first-steps` · `nav-touch` |
 
 ## 2. 지금 화면 (지도 기준, 위에서 아래로)
 
@@ -89,6 +90,8 @@ TERM DROP                         [🧪] [?] [↺] [📖 n/84]   ← 실습장(�
 [🔁 오늘 복습 n] [▶ 시작: ○○]                         ← 화면 아래에 붙음
 칸 하나 = 문제 5~6개 한 판 · …      [만든 사람·문의 ›] [용어 연습장 ›]
 ```
+- 처음 방문: 범례 자리에 "👋 처음 오셨나요?" 안내가 열린 채 시작, 제목 옆 [건너뛰기]. "?"로 열 때마다 안내 + 범례 (v0.8.1)
+- 용어 연습장 화면: 맨 위 왼쪽 [‹ 공장 지도로] (PC는 Esc도 됨, v0.8.1)
 - 결과 화면: 점수·정답률·받은 별·최대 연속 + (칸을 깼으면) 💬 회의 한 장면 + 틀린 용어
 - 사건 판: 게임판 빨간 경고 테두리 맥박 + HUD 🚨 (속도는 그대로)
 
@@ -113,19 +116,25 @@ TERM DROP                         [🧪] [?] [↺] [📖 n/84]   ← 실습장(�
 | 15 | 화면 확인은 **Playwright만**. 준의 크롬(claude-in-chrome)은 크기·창 건드리지 않음 | 2026-12-05 준 크롬 창이 작아진 사고 |
 | 16 | mes-plus2 시뮬레이터(실습장 사본) 공개 OK | 준 "공개해도 돼" |
 | 17 | **itch.io = 지금은 무료(No payments)**. 유료는 안 함. 댓글·플레이 수 등 반응이 오면 결제 설정 후 `$0 or donate`(후원)로 전환. 돈 되는 길은 0-1장(B2B·인프런·크몽) | 준 결정 2026-12-06. 유료 비추천 근거: itch 손님 ≠ 대상(한국 SI 신입), 실사용자 0명, 브라우저 게임·공개 저장소라 지키기 어려움 |
+| 18 | **"만든 사람" 문구 = 강의·교육이 아니라 "같이 일할 개발자"**: "풀스택 개발자(Java/Spring · React/Vue)입니다. 이 게임처럼 현장이 쓰는 화면을 만드는 일, 함께하고 싶습니다." **경력 연수(29년)는 넣지 않음** | 준 결정 2026-12-06: "강의 설명할 MES 실력이 안 돼서", 원하는 건 "데려가서 일 시키고 싶게". 연락 버튼이 GitHub·이슈뿐이라 이메일·오픈채팅 값이 있어야 효과 있음 (4-1 1번) |
 
 ## 4. 다음 할 일
 
 ### 4-1. 준이 해야 하는 것 (앨리가 못 함)
 1. **연락처 값** → `content/about.json`의 `email`·`kakao`(오픈채팅 주소)·`phone` (빈 칸이면 버튼 안 나옴)
+   - ✅ 카톡 오픈채팅 넣음 (2026-12-06): 준이 방을 만들고 주소를 줌 → `about.json` `kakao`. 주소 응답 200·방 제목 확인, 390 화면에서 버튼 줄 **맨 앞**·새 탭 확인. 방을 지우면 버튼이 죽은 링크가 되므로 그땐 빈 칸으로 되돌릴 것
+   - `tests/share-about`이 주소 모양을 검사 — 카톡 ID·개인 프로필 링크를 잘못 넣으면 테스트 실패
+   - 남은 칸: 이메일(업무용 권장)·전화(비추천, 결정 11)
 2. **회의 대사 검토** → `docs/meeting-lines-review.md` 칸마다 체크, 현장 말투로 고칠 곳 적기
 3. **실제 휴대폰 확인**: 한 판 플레이 · "홈 화면에 추가" 아이콘(TD) · 카톡에 링크 붙여 미리보기 카드(카톡이 옛 미리보기를 캐시할 수 있음) · 영문(EN) → 🧪 → 크롬 "영어로 번역" 후 S0·S2 눌러 화면 깨짐 여부
 4. **영어 감수** (특히 Chaksu, 회의 대사 영문)
 5. 판매 경로 결정 (0-1장)
 6. **itch.io 휴대폰 확인** (공개는 2026-12-06 완료): https://jooladen.itch.io/term-drop 에서 한 판 끝까지. 높이 720이 화면보다 크면 편집 → Viewport 640으로
+7. **itch Analytics 비교** (2026-12-13 무렵): 첫날 Views 4 · Plays 4 · 7d Impressions 139 (1장 itch 줄)와 비교. 늘지 않으면 itch는 알리는 창구로만 두고 손 떼기 (준 2026-12-06 "일주일 보고 없으면 땡")
+8. v0.8.1 푸시 후 itch ZIP 다시 올리기 (4-2 5번) — 안 올리면 itch에선 연습장에 갇히는 옛 버전 그대로
 
 ### 4-2. 앨리가 바로 할 수 있는 것 (준 "진행" 필요)
-1. **정리(먼저 권장)**: `src/ui/map-screen.ts` 299 · `src/app.ts` 298 · `src/map-mode.ts` 295줄 → 지도 머리줄(🧪 ? ↺ 📖 + 실력 줄)을 `src/ui/map-header.ts`로 분리. 다음 기능을 넣으면 300줄 기준을 넘음
+1. **정리(먼저 권장)**: `src/ui/map-screen.ts` 299 · `src/app.ts` 299 · `src/map-mode.ts` 295줄 (v0.8.1 기준) → 지도 머리줄(🧪 ? ↺ 📖 + 실력 줄)을 `src/ui/map-header.ts`로 분리. 다음 기능을 넣으면 300줄 기준을 넘음
 2. 연락처 값 받으면 `about.json` 채우기 + 화면 확인
 3. 대사 검토 결과 반영 (`map.json` 한·영 `meeting`)
 4. 주요 화면(지도·결과·수료증) 사진 비교 테스트 — 배치가 깨지면 자동으로 잡게
@@ -179,7 +188,7 @@ tests/          23파일 229개 · real-packs.ts(실제 팩 읽기 도우미)
 | `mtg.review.<팩>` | 복습 상자 + 3일 뒤 정답률 | ❌ |
 | `mtg.daily.<팩>` | 오늘의 칸 `{last, streak, best}` | ❌ |
 | `mtg.best.<팩>.<판>` · `mtg.grade.<팩>.<판>` · `mtg.stage.<팩>` · `mtg.pack` | 연습장 최고 점수·등급·마지막 선택 | ❌ |
-| `mtg.legendSeen` | 범례(처음 안내) 본 적 있음 | ❌ |
+| `mtg.legendSeen` | 범례(처음 안내) 본 적 있음 — 자동으로 열지 말지만 정함. "?"는 이 값과 상관없이 안내 포함 (v0.8.1) | ❌ |
 | `mtg.lang` · `mtg.theme` · `mtg.sfx` · `mtg.bgm` | 언어·테마·소리 | ❌ |
 | (실습장) `mes-plus2-db-v1` | 실습장 SQLite 전체 (sql.js, CDN) | ❌ |
 
@@ -237,6 +246,9 @@ Plan 문서 → (Design) → 구현 → 테스트 → **Playwright로 화면 확
 | itch 저장 후 "No file provided to embed" | ZIP 업로드 + 파일 아래 "This file will be played in the browser" 체크가 둘 다 있어야 함 |
 | itch 태그 칸에 "MES" 입력 → 자동완성이 `minigames`로 바꿈 / 목록 맨 위가 `no-ai` | 태그는 넣은 뒤 화면으로 확인, 목록 열린 채 Enter 금지 |
 | itch "Mobile friendly" 체크 시 아래에 Orientation 줄이 생겨 좌표 클릭이 밀림 | 체크마다 화면 다시 보고 클릭 |
+| 휴대폰에서 지도 아래 "▶ 시작" 띠(sticky)가 길쭉한 상자의 맨 아래 버튼을 가림 → [알겠어요]·처음 넣은 [건너뛰기]가 안 보여 "꼭 한 판 해야 하나"로 보임 (v0.8.1) | 꼭 눌러야 할 버튼은 상자 **위쪽**에. 390 폭 사진으로 확인 |
+| 지도 맨 아래 상자("만든 사람·문의")가 패널 화면 밖에 열려 "눌러도 안 됨"처럼 보임 (v0.8.1) | 아래에 끼우는 상자는 열 때 `scrollIntoView({ block: "nearest" })` |
+| 연습장 화면에 돌아가는 버튼이 없고 Esc만 있었음 → 휴대폰에선 갇힘 (v0.8.1) | 키보드 길만 있는 화면은 버튼도 함께 |
 
 ## 10. 참고 자료 위치
 
