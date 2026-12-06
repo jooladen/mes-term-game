@@ -14,6 +14,7 @@ export type AppActions = {
   retry: () => void;
   leaveEnd: () => void;
   goPractice: () => void;
+  toMap: () => void;
   setReview: (cardId: string | null) => void;
   setDex: (open: boolean) => void;
   setDexCard: (cardId: string | null) => void;
@@ -70,6 +71,7 @@ export function overlayDeps(context: OverlayContext, actions: AppActions): Overl
     onCloseDex: () => actions.setDex(false),
     onCloseDexCard: () => actions.setDexCard(null),
     onStart: () => actions.startRound({ kind: "stage" }),
+    onToMap: mapMode ? actions.toMap : undefined,
     onSelectPack: actions.selectPack,
     onSelectStage: actions.selectStage,
     onReview: (cardId) => actions.setReview(cardId),

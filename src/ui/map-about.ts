@@ -45,10 +45,21 @@ function aboutBox(onClose: () => void): HTMLElement {
   return box;
 }
 
+/**
+ * 지도 아래 글자 링크 모양 ("만든 사람·문의 ›" · "용어 연습장 ›") — 글자는 작게 두고 누르는 자리만 손가락 크기(높이 32px)로.
+ * 글자 높이만 하면 휴대폰에서 잘 안 눌리고 두 줄이 붙어 엉뚱한 쪽이 눌린다 (Design nav-touch 2장)
+ */
+export const FOOT_LINK = "inline-flex min-h-8 shrink-0 items-center rounded-md px-2 font-semibold underline-offset-2 hover:underline active:bg-slate-200 dark:active:bg-slate-700";
+
 /** 지도 아래 "만든 사람·문의 ›" — 누르면 slot에 상자, 다시 누르면 닫힘 */
 export function aboutToggle(slot: HTMLElement): HTMLElement {
-  const toggle = button(t("map.about"), () => (slot.hasChildNodes() ? slot.replaceChildren() : slot.replaceChildren(aboutBox(() => slot.replaceChildren()))),
-    "shrink-0 pl-2 font-semibold underline-offset-2 hover:underline");
+  const open = (): void => {
+    const box = aboutBox(() => slot.replaceChildren());
+    slot.replaceChildren(box);
+    // 상자는 지도 맨 아래에 열려 휴대폰에선 화면 밖 — 안 보이면 "눌러도 안 된다"로 느끼므로 보이는 곳까지 굴린다
+    box.scrollIntoView({ block: "nearest" });
+  };
+  const toggle = button(t("map.about"), () => (slot.hasChildNodes() ? slot.replaceChildren() : open()), FOOT_LINK);
   toggle.dataset.aboutToggle = "true";
   return toggle;
 }

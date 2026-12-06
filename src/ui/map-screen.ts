@@ -5,7 +5,7 @@ import { t } from "./i18n";
 import { animateMap, type AnimateKind, type TokenMove } from "./map-animate";
 import type { MapDailyView } from "../daily";
 import type { SkillStats } from "../map-skill";
-import { aboutToggle } from "./map-about";
+import { FOOT_LINK, aboutToggle } from "./map-about";
 import { skillBar } from "./map-skill-bar";
 import { labButton, legendToggle, resetControl } from "./map-legend";
 import { erpSendMark } from "./question-card";
@@ -292,7 +292,7 @@ export function mapScreen(view: MapView, handlers: MapHandlers): HTMLElement {
     el("div", "mt-2 flex items-start justify-between text-xs text-slate-500 dark:text-slate-400", "", [
       el("span", "", t("map.hint")),
       // 만든 사람·문의 (Design share-about 2장) — 연습장 링크와 한 묶음
-      el("div", "flex shrink-0 flex-col items-end gap-1", "", [aboutToggle(aboutSlot), button(t("map.practice"), handlers.onPractice, "shrink-0 pl-2 font-semibold underline-offset-2 hover:underline")]),
+      el("div", "flex shrink-0 flex-col items-end gap-1", "", [aboutToggle(aboutSlot), button(t("map.practice"), handlers.onPractice, FOOT_LINK)]),
     ]),
     aboutSlot,
   ]);

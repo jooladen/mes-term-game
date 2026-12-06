@@ -55,6 +55,7 @@
   "map.lap3Title": "3바퀴 · 필수3 사건 파일",
   "map.solved": "해결",
   "map.toMap": "공장 지도로 (Esc)",
+  "start.toMap": "‹ 공장 지도로",
   "map.hint": "칸 하나 = 문제 5~6개 한 판 · 모르면 블록을 눌러 카드 보기",
   "map.anyOrder": "순서 없음",
   "map.base": "기준정보",

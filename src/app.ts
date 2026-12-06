@@ -190,6 +190,7 @@ export class GameApp {
     retry: () => void (this.startRound(this.round) || this.actions.leaveEnd()),
     leaveEnd: () => this.goHome(this.round.kind === "stage" || !this.mapMode ? "start" : "map"),
     goPractice: () => this.goHome("start"),
+    toMap: () => this.goHome("map"),
     setReview: (cardId) => (this.reviewCardId = cardId),
     setDex: (open) => (this.dexOpen = open),
     setDexCard: (cardId) => (this.dexCardId = cardId),
@@ -217,7 +218,7 @@ export class GameApp {
     closeDex: () => (this.dexOpen = false),
     next: () => this.actions.startNext(),
     startStage: () => this.startRound({ kind: "stage" }),
-    toMap: () => this.goHome("map"),
+    toMap: () => this.actions.toMap(),
     closeCard: () => this.send({ type: "closeCard" }),
     togglePause: () => this.send(this.state.status === "paused" ? { type: "resume" } : { type: "pause", reason: "user" }),
   };

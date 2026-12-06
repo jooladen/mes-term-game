@@ -19,6 +19,8 @@ export type TitleHandlers = {
   onSelectPack: (index: number) => void;
   onSelectStage: (stage: number) => void;
   onStart: () => void;
+  /** 지도가 있는 배포일 때만 — 연습장에서 지도로 (휴대폰엔 Esc가 없어 버튼이 유일한 길, Design nav-touch 1장) */
+  onToMap?: (() => void) | undefined;
 };
 
 const SELECTED = "ring-4 ring-sky-400 bg-sky-50 dark:bg-sky-900/40";
@@ -66,7 +68,12 @@ function stageButtons(info: TitleInfo, handlers: TitleHandlers): HTMLElement {
 export function startScreen(info: TitleInfo, handlers: TitleHandlers): HTMLElement {
   const stageTitle = info.stages.find((item) => item.stage === info.selectedStage)?.title ?? "";
   const bestLine = info.best > 0 ? [el("span", "ml-2 text-amber-500 dark:text-amber-300", t("start.best", { best: info.best }))] : [];
+  // 맨 위 왼쪽 — 스크롤 안 해도 첫눈에 보이는 자리
+  const toMap = handlers.onToMap
+    ? [el("div", "flex", "", [button(t("start.toMap"), handlers.onToMap, "inline-flex min-h-8 items-center rounded-lg bg-slate-100 px-3 text-sm font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700")])]
+    : [];
   return panel([
+    ...toMap,
     el("div", "text-center", "", [
       el("h1", "logo-title text-5xl font-black tracking-tight", info.brand.title),
       el("p", "mt-1 text-lg font-bold text-slate-700 dark:text-slate-200", info.brand.subtitle),
