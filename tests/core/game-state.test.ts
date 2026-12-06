@@ -195,12 +195,44 @@ describe("카드와 일시정지", () => {
     expect(applyCommand(paused, { type: "closeCard" }, ctx)).toBe(paused);
   });
 
-  it("낙하 중이 아니면 카드·이동·일시정지 명령을 무시한다", () => {
+  it("낙하 중이 아니면 카드·이동 명령을 무시한다", () => {
     const resolving = applyCommand(started([makeQuestion("a", 0)]), { type: "choose", lane: 0 }, ctx);
     expect(applyCommand(resolving, { type: "openCard" }, ctx)).toBe(resolving);
     expect(applyCommand(resolving, { type: "left" }, ctx)).toBe(resolving);
-    expect(applyCommand(resolving, { type: "pause", reason: "user" }, ctx)).toBe(resolving);
     expect(applyCommand(resolving, { type: "resume" }, ctx)).toBe(resolving);
+  });
+});
+
+// Design play-guard 2장 (PG-06 · PG-09)
+describe("일시정지 지킴이", () => {
+  it("답한 직후(정답·오답 표시 중)에도 멈추고, 풀면 남은 표시 시간부터 이어 간다", () => {
+    const resolving = applyCommand(started([makeQuestion("a", 0), makeQuestion("b", 0)]), { type: "choose", lane: 1 }, ctx);
+    const paused = applyCommand(resolving, { type: "pause", reason: "hidden" }, ctx);
+    expect(paused.pause).toMatchObject({ reason: "hidden", resumeTo: "resolving" });
+    expect(tick(paused, FEEDBACK_MS.wrong * 10, ctx)).toBe(paused);
+    const resumed = applyCommand(paused, { type: "resume" }, ctx);
+    expect(resumed.status).toBe("resolving");
+    expect(resumed.feedback?.remainingMs).toBe(resolving.feedback?.remainingMs);
+  });
+
+  it("떨어지다 멈췄으면 3-2-1 뒤에 같은 블록이 같은 높이에서 이어 떨어진다", () => {
+    const falling = tick(started([makeQuestion("a"), makeQuestion("b")]), 500, ctx);
+    const paused = applyCommand(falling, { type: "pause", reason: "user" }, ctx);
+    const resumed = applyCommand(paused, { type: "resume" }, ctx);
+    expect(resumed.status).toBe("countdown");
+    expect(resumed.countdownMs).toBe(COUNTDOWN_MS);
+    const half = tick(resumed, COUNTDOWN_MS / 2, ctx);
+    expect(half.status).toBe("countdown");
+    expect(half.current?.y).toBe(falling.current?.y);
+    const after = tick(resumed, COUNTDOWN_MS, ctx);
+    expect(after.status).toBe("falling");
+    expect(after.current).toBe(falling.current);
+    expect(after.deck).toBe(falling.deck);
+  });
+
+  it("카드를 닫을 때는 카운트다운 없이 바로 이어 간다", () => {
+    const card = applyCommand(started([makeQuestion("a")]), { type: "openCard" }, ctx);
+    expect(applyCommand(card, { type: "closeCard" }, ctx).status).toBe("falling");
   });
 });
 

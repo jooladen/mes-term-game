@@ -96,6 +96,14 @@ export class SoundEngine {
     if (!on) this.stopBgm();
   }
 
+  /** 효과음·배경음 켜기/끄기 — 바뀐 값을 돌려준다 (저장은 부르는 쪽) */
+  toggle(kind: keyof SoundSettings): boolean {
+    const next = !this.settings[kind];
+    if (kind === "sfx") this.setSfx(next);
+    else this.setBgm(next);
+    return next;
+  }
+
   /** 매 프레임 호출 — 플레이 중이면 배경음악을 이어 가고 속도에 맞춰 템포를 바꾼다 */
   updateBgm(playing: boolean, speedMultiplier: number): void {
     this.bpm = bgmBpm(speedMultiplier);
@@ -114,7 +122,8 @@ export class SoundEngine {
     this.bgmTimer = setInterval(() => this.pumpBgm(), SCHEDULER_INTERVAL_MS);
   }
 
-  private stopBgm(): void {
+  /** 탭을 숨기면 그리기가 멈춰 updateBgm이 안 불리므로 앱이 직접 끈다 (Design play-guard 3장) */
+  stopBgm(): void {
     if (!this.bgmTimer) return;
     clearInterval(this.bgmTimer);
     this.bgmTimer = null;

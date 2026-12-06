@@ -80,5 +80,7 @@ export function overlayDeps(context: OverlayContext, actions: AppActions): Overl
     onCloseReview: () => actions.setReview(null),
     onCloseCard: actions.closeCard,
     onResume: actions.resume,
+    // 결과 창의 나가기와 같은 곳(지도 판 → 지도, 연습장 → 판 고르기). finishGame을 거치지 않아 기록·복습 반영 없음
+    onQuit: actions.leaveEnd,
   };
 }

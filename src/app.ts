@@ -13,7 +13,7 @@ import { createEndSummary } from "./end-summary";
 import { remainingQuestions, roundOver } from "./core/progress";
 import { MapMode, nodeTemplates, type RoundSpec } from "./map-mode";
 import { PackSession } from "./pack-session";
-import { keyToAction, type UiAction } from "./platform/input";
+import { isTyping, keyOf, keyToAction, type UiAction } from "./platform/input";
 import { switchLanguage } from "./platform/language";
 import { STORAGE_KEYS } from "./platform/storage";
 import { createAttract, updateAttract, type AttractBlock } from "./render/attract";
@@ -69,19 +69,12 @@ export class GameApp {
     this.ctx = { rng: Math.random, mode: this.mode };
     this.hud = new Hud("", {
       onToggleTheme: () => (this.theme = toggleTheme(this.theme, storage)),
-      onToggleSfx: () => this.toggleSound("sfx"),
-      onToggleBgm: () => this.toggleSound("bgm"),
+      onToggleSfx: () => storage.set(STORAGE_KEYS.sfx, this.sound.toggle("sfx") ? "on" : "off"),
+      onToggleBgm: () => storage.set(STORAGE_KEYS.bgm, this.sound.toggle("bgm") ? "on" : "off"),
       onTogglePause: () => this.handleUi("togglePause"),
       onToggleLanguage: () => switchLanguage(storage, options.language ?? "ko"),
     }, options.language ?? "ko");
     this.applySelection();
-  }
-
-  private toggleSound(kind: "sfx" | "bgm"): void {
-    const next = !this.sound.enabled[kind];
-    if (kind === "sfx") this.sound.setSfx(next);
-    else this.sound.setBgm(next);
-    this.options.storage.set(STORAGE_KEYS[kind], next ? "on" : "off");
   }
 
   /** 고른 팩·판을 화면에 반영 — 칸 아이콘, 대기 블록, 제목, 글꼴 */
@@ -240,8 +233,8 @@ export class GameApp {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
-    const action = keyToAction(event.key);
-    if (!action) return;
+    const action = keyToAction(keyOf(event.key, event.code));
+    if (!action || isTyping(event.target)) return;
     event.preventDefault();
     if (this.tooSmall) return;
     if ("ui" in action) return this.handleUi(action.ui);
@@ -262,8 +255,15 @@ export class GameApp {
     window.addEventListener("pointerdown", () => this.sound.unlock());
     window.addEventListener("keydown", (event) => this.onKeyDown(event));
     this.options.canvas.addEventListener("click", (event) => this.onCanvasClick(event));
-    document.addEventListener("visibilitychange", () => document.hidden && this.send({ type: "pause", reason: "hidden" }));
+    document.addEventListener("visibilitychange", () => document.hidden && this.leavePage());
+    window.addEventListener("blur", () => this.leavePage());
     window.addEventListener("resize", () => this.checkViewport());
+  }
+
+  /** 탭·앱·창을 떠나면 멈추고 음악도 끈다 — 숨긴 탭은 그리기가 멈춰 음악이 스스로 안 꺼짐 (Design play-guard 3장) */
+  private leavePage(): void {
+    this.send({ type: "pause", reason: "hidden" });
+    this.sound.stopBgm();
   }
 
   private frame(now: number): void {

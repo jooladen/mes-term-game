@@ -29,8 +29,9 @@
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body class="min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex items-center justify-center select-none">
-    <!-- 폭 480 이상(PC)은 그대로, 휴대폰은 화면 폭에 맞춰 줄어든다 (Design mobile-fit 1장) -->
-    <main class="w-full max-w-[480px] px-2 sm:px-0">
+    <!-- 폭 480 이상(PC)은 그대로, 휴대폰은 화면 폭에 맞춰 줄어든다 (Design mobile-fit 1장).
+         화면 높이가 낮으면(노트북 1366×768 등) 게임판 3:4 + 머리줄(3.5rem)이 높이 안에 들어가게 폭도 줄인다 (Design play-guard 5장) -->
+    <main class="w-full max-w-[min(480px,calc((100dvh_-_3.5rem)*0.75))] px-2 sm:px-0">
       <header class="flex items-center justify-between gap-2 py-2 text-xs sm:gap-3 sm:text-sm">
         <!-- 판 제목은 남는 폭만 쓰고 잘린다. 점수 묶음은 줄바꿈 없이 고정 (dev-core 긴 판 제목에서 깨짐 발견) -->
         <div id="hud-stage" class="min-w-0 flex-1 font-bold truncate"></div>

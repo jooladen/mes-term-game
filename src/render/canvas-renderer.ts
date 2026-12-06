@@ -26,6 +26,8 @@ const GRID_SPEED = 0.02; // px/ms
 const FLOOR_EASE_PER_MS = 0.012;
 const SQUASH_AMOUNT = 0.18;
 const COUNTDOWN_PULSE = 0.5;
+/** 블록이 있을 때 카운트다운 숫자 위치 — 게임판 높이의 이 비율(블록이 위쪽이면 아래로, 아래쪽이면 위로) */
+const COUNTDOWN_AWAY = 0.72;
 
 export type RenderFrame = {
   state: GameState;
@@ -267,8 +269,12 @@ export class CanvasRenderer {
     // 각 초가 시작될 때 크게 → 원래 크기로 (펀치)
     const fraction = (state.countdownMs % MS_PER_SECOND) / MS_PER_SECOND;
     const scale = 1 + COUNTDOWN_PULSE * fraction ** 2;
+    // 일시정지 뒤 카운트다운엔 블록이 떠 있다 — 숫자가 블록 문구를 가리지 않게 블록 반대쪽 절반에 (Design play-guard 2장)
+    const block = blockRect(state);
+    const blockInUpperHalf = block ? block.y + block.height / 2 < FIELD_HEIGHT / 2 : false;
+    const y = !block ? FIELD_HEIGHT / 2 : blockInUpperHalf ? FIELD_HEIGHT * COUNTDOWN_AWAY : FIELD_HEIGHT * (1 - COUNTDOWN_AWAY);
     ctx.save();
-    ctx.translate(CANVAS.width / 2, FIELD_HEIGHT / 2);
+    ctx.translate(CANVAS.width / 2, y);
     ctx.scale(scale, scale);
     ctx.globalAlpha = 0.4 + 0.6 * (1 - fraction);
     ctx.fillStyle = palette.countdown;

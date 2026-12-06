@@ -64,6 +64,8 @@ export type OverlayDeps = TitleHandlers &
     onCloseReview: () => void;
     onCloseCard: () => void;
     onResume: () => void;
+    /** 일시정지에서 판을 그만두고 나감 — 기록 없이 (Design play-guard 4장) */
+    onQuit: () => void;
   };
 
 /** 카드 종류에 맞는 화면 — 용어 카드, 직접 쓴 문제 해설 카드, 버튼 카드 */
@@ -100,7 +102,7 @@ export function buildOverlay(view: string, deps: OverlayDeps): HTMLElement | nul
     case "card":
       return cardView(card, deps, deps.onCloseCard, t("card.hintNote"));
     case "pause":
-      return pauseScreen(deps.onResume);
+      return pauseScreen(deps.onResume, deps.onQuit);
     default:
       return null;
   }

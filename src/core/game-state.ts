@@ -10,7 +10,7 @@ import {
 import { createDeck, draw, requeue } from "./deck";
 import { applyAnswer } from "./judge";
 import type { GameMode } from "./modes/game-mode";
-import type { Command, GameState, Question, Rng } from "./types";
+import type { Command, GameState, PauseInfo, Question, Rng } from "./types";
 
 /** tick·명령 처리에 필요한 외부 요소 — 난수와 모드를 주입받아 테스트 가능하게 한다 */
 export type GameContext = {
@@ -107,7 +107,9 @@ export function tick(state: GameState, dtMs: number, ctx: GameContext): GameStat
   switch (state.status) {
     case "countdown": {
       const countdownMs = state.countdownMs - dtMs;
-      return countdownMs <= 0 ? spawnNext({ ...state, countdownMs: 0 }, ctx) : { ...state, countdownMs };
+      if (countdownMs > 0) return { ...state, countdownMs };
+      // 일시정지 뒤 카운트다운이면 떨어지던 블록을 그대로 이어 간다 (Design play-guard 2장)
+      return state.current ? { ...state, status: "falling", countdownMs: 0 } : spawnNext({ ...state, countdownMs: 0 }, ctx);
     }
     case "falling": {
       if (!state.current) return state;
@@ -136,10 +138,18 @@ function moveLane(state: GameState, direction: -1 | 1): GameState {
   return { ...state, current: { ...state.current, lane: clamped } };
 }
 
+/** 멈췄다 다시 할 땐 3-2-1 뒤에 이어서. 카드는 읽고 닫는 것이라 바로 이어서 (Design play-guard 2장) */
 function resume(state: GameState): GameState {
   if (state.status !== "paused" || !state.pause) return state;
+  if (state.pause.reason !== "card" && state.pause.resumeTo === "falling") {
+    return { ...state, status: "countdown", countdownMs: COUNTDOWN_MS, pause: null };
+  }
   return { ...state, status: state.pause.resumeTo, pause: null };
 }
+
+/** 멈출 수 있는 상태 — 답한 직후(resolving)도 포함: 그 사이에 탭을 바꿔도 멈춘다 */
+const isPausable = (status: GameState["status"]): status is PauseInfo["resumeTo"] =>
+  status === "falling" || status === "countdown" || status === "resolving";
 
 export function applyCommand(state: GameState, command: Command, ctx: GameContext): GameState {
   switch (command.type) {
@@ -162,7 +172,7 @@ export function applyCommand(state: GameState, command: Command, ctx: GameContex
         pause: { reason: "card", cardId: state.current.question.cardId, resumeTo: "falling" },
       };
     case "pause":
-      if (state.status !== "falling" && state.status !== "countdown") return state;
+      if (!isPausable(state.status)) return state;
       return { ...state, status: "paused", pause: { reason: command.reason, resumeTo: state.status } };
     case "closeCard":
       return state.pause?.reason === "card" ? resume(state) : state;

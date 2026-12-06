@@ -156,6 +156,7 @@
   "card.hintNote": "힌트 사용 — 이 문제는 맞혀도 점수 없이, 나중에 한 번 더 나옵니다",
   "pause.title": "일시정지",
   "pause.resume": "계속하기 (P)",
+  "pause.quit": "그만하고 나가기",
   "end.clear": "판 클리어!",
   "end.clearNamed": "{title} 클리어!",
   "beat.clear": "🎉 {title} 클리어!",
@@ -170,5 +171,6 @@
   "end.noWrong": "틀린 용어 없음",
   "end.retry": "다시 하기 (Enter)",
   "error.title": "용어 파일 오류",
-  "tooSmall.message": "창을 키워주세요 (최소 {width} × {height})"
+  "tooSmall.message": "창을 키워주세요 (최소 {width} × {height})",
+  "tooSmall.messageTouch": "휴대폰을 세로로 돌려 주세요"
 }

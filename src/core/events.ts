@@ -38,7 +38,9 @@ function statusEvents(prev: GameState, next: GameState): GameEvent[] {
     events.push({ type: "countdownTick", seconds: secondsLeft(next) });
   }
   if (prev.status === "countdown" && next.status === "falling") events.push({ type: "countdownTick", seconds: 0 });
-  if (next.status === "falling" && (prev.status === "countdown" || prev.status === "resolving")) {
+  // 새 블록이 나올 때만 — 일시정지 뒤 카운트다운이 끝나 같은 블록이 이어질 때는 아님 (Design play-guard 2장)
+  const newBlock = prev.current !== next.current;
+  if (next.status === "falling" && newBlock && (prev.status === "countdown" || prev.status === "resolving")) {
     events.push({ type: "spawn" });
   }
   if (next.status === "paused") {

@@ -108,8 +108,14 @@ export function beatScreen(text: string): HTMLElement {
   return el("p", "panel-pop pointer-events-none px-4 text-center text-3xl font-black leading-snug text-white drop-shadow-lg sm:text-4xl", text);
 }
 
-export function pauseScreen(onResume: () => void): HTMLElement {
-  return panel([el("h2", "text-2xl font-extrabold text-center", t("pause.title")), button(t("pause.resume"), onResume)]);
+/** 일시정지 — [계속하기] + [그만하고 나가기]: 판 도중에 나갈 길 (기록 없이, Design play-guard 4장) */
+export function pauseScreen(onResume: () => void, onQuit: () => void): HTMLElement {
+  return panel([
+    el("h2", "text-2xl font-extrabold text-center", t("pause.title")),
+    button(t("pause.resume"), onResume),
+    // 결과 창의 [공장 지도로]와 같은 보조 버튼 모양
+    button(t("pause.quit"), onQuit, `${SUB_BUTTON} mt-2 w-full py-2.5`),
+  ]);
 }
 
 export type EndSummary = {

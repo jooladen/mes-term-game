@@ -187,7 +187,8 @@ export type Feedback = {
 export type PauseInfo = {
   reason: PauseReason;
   cardId?: string;
-  resumeTo: "falling" | "countdown";
+  /** resolving = 답한 직후 정답·오답 표시 중에 멈춘 경우 (Design play-guard 2장) */
+  resumeTo: "falling" | "countdown" | "resolving";
 };
 
 export type GameState = {
