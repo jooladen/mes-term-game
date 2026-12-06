@@ -75,18 +75,20 @@ export function fitText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
-  maxLines: number,
+  maxLines: number | ((px: number) => number),
   font: (px: number) => string,
   sizes: readonly number[],
 ): { lines: string[]; px: number } {
+  // 작은 글자는 줄을 더 쓸 수 있다 — 답 칸은 크기별로 다르게 (Design label-fit 1장)
+  const limit = (px: number): number => (typeof maxLines === "number" ? maxLines : maxLines(px));
   for (const px of sizes) {
     ctx.font = font(px);
     const lines = wrapText(ctx, text, maxWidth, Number.MAX_SAFE_INTEGER);
-    if (lines.length <= maxLines) return { lines, px };
+    if (lines.length <= limit(px)) return { lines, px };
   }
   const smallest = sizes[sizes.length - 1] ?? 12;
   ctx.font = font(smallest);
-  return { lines: wrapText(ctx, text, maxWidth, maxLines), px: smallest };
+  return { lines: wrapText(ctx, text, maxWidth, limit(smallest)), px: smallest };
 }
 
 export function drawCenteredLines(
@@ -95,8 +97,9 @@ export function drawCenteredLines(
   centerX: number,
   centerY: number,
   fontPx: number,
+  lineGap = LINE_GAP,
 ): void {
-  const lineHeight = fontPx + LINE_GAP;
+  const lineHeight = fontPx + lineGap;
   const startY = centerY - ((lines.length - 1) * lineHeight) / 2;
   lines.forEach((text, index) => ctx.fillText(text, centerX, startY + index * lineHeight));
 }

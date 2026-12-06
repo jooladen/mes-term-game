@@ -305,7 +305,7 @@
       "label": "S4 착수",
       "icon": "🔥",
       "system": "MES",
-      "holds": "PROD_LOT + LOT_INPUT + 라인 재고 − + WORK_ORDER RUNNING + 첫 설비 RUNNING",
+      "holds": "PROD_LOT + LOT_INPUT + 라인 재고 − + WORK_ORDER·첫 설비 RUNNING",
       "needs": [
         {
           "item": "MAT_ISSUE (불출 기록)",

@@ -5,19 +5,16 @@ import { drawBlockMarks } from "./block-marks";
 import { SQUASH_LIFE_MS, drawEffects, type Effects } from "./effects";
 import { BLOCK_PADDING, CANVAS, FIELD_HEIGHT, LABEL_AREA_HEIGHT, LANE_WIDTH, ROW_HEIGHT, blockRect } from "./layout";
 import { PALETTES, type Palette } from "./palette";
+import { LABEL_FONT_SIZES, LABEL_TEXT_BOTTOM, LABEL_TEXT_TOP, LABEL_TEXT_WIDTH, labelFont, labelLineGap, labelMaxLines } from "./label-fit";
 import { FONT_FAMILY, drawCenteredLines, fitText } from "./text";
 
 const BLOCK_FONT_PX = 15;
-const LABEL_FONT_PX = 14;
 /** 3줄에 안 들어가면 차례로 줄여 본다 — 기본 크기에 들어가는 한국어는 그대로 (Design english-edition 3장) */
 const BLOCK_FONT_SIZES = [BLOCK_FONT_PX, 13, 12] as const;
-const LABEL_FONT_SIZES = [LABEL_FONT_PX, 12, 11] as const;
 const blockFont = (px: number): string => `800 ${px}px ${FONT_FAMILY}`;
-const labelFont = (px: number): string => `600 ${px}px ${FONT_FAMILY}`;
 const COUNTDOWN_FONT_PX = 96;
 /** "설비 모니터링의 Input은?"처럼 3줄이 되는 문구가 있어 3줄까지 허용 (블록 높이 1.4행 ≈ 63px 안에 들어감) */
 const BLOCK_MAX_LINES = 3;
-const LABEL_MAX_LINES = 3;
 const SHAKE_PX = 8;
 const SHAKE_FREQ = 0.06;
 const STRIPE_STEP = 12;
@@ -199,9 +196,11 @@ export class CanvasRenderer {
         ctx.fillText(icon, x + width / 2, top + ICON_OFFSET_Y);
       }
       ctx.fillStyle = palette.labelText;
-      const textCenterY = icon ? top + height / 2 + 14 : top + height / 2 + 4;
-      const fitted = fitText(ctx, choice, width - 12, LABEL_MAX_LINES, labelFont, LABEL_FONT_SIZES);
-      drawCenteredLines(ctx, fitted.lines, x + width / 2, textCenterY, fitted.px);
+      const fitted = fitText(ctx, choice, LABEL_TEXT_WIDTH, labelMaxLines, labelFont, LABEL_FONT_SIZES);
+      // 4줄 이상이면 칸 번호 밑 ~ 칸 아래 사이 가운데로 내린다 — 번호와 겹치지 않게 (Design label-fit 1장)
+      const tall = fitted.lines.length >= 4;
+      const textCenterY = tall ? top + (LABEL_TEXT_TOP + height - LABEL_TEXT_BOTTOM) / 2 : icon ? top + height / 2 + 14 : top + height / 2 + 4;
+      drawCenteredLines(ctx, fitted.lines, x + width / 2, textCenterY, fitted.px, labelLineGap(fitted.lines.length));
     }
   }
 
