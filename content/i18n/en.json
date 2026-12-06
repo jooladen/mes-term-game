@@ -99,6 +99,7 @@
   "intro.step2": "Stuck? Tap the falling block — the card shows the answer (that one comes back later)",
   "intro.step3": "Clear a tile to earn stars; the order (🚚 AUFNR) travels the factory S0 → S7",
   "intro.try": "▶ Play one round now (5–6 questions)",
+  "intro.skip": "Skip",
   "legend.erp": "SAP. Where production orders are created",
   "legend.is": "Interface server. MES talks only to IS",
   "legend.mes": "Shop-floor buttons — every tile outside the dashes",

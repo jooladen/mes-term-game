@@ -20,13 +20,16 @@ const ROWS: readonly { mark: string | MessageKey; text: MessageKey; markClass: s
 
 const isKey = (mark: string): mark is MessageKey => /^[a-z]+\.[a-zA-Z]+$/.test(mark);
 
-/** 처음 온 사람용 30초 안내 — 3단계 + 바로 한 판 (Design first-steps 1장) */
-function introSection(onTry: () => void): HTMLElement {
+/** 처음 온 사람용 30초 안내 — 3단계 + 바로 한 판 + 건너뛰기 (Design first-steps 1장, FS-04) */
+function introSection(onTry: () => void, onSkip: () => void): HTMLElement {
   const steps = (["intro.step1", "intro.step2", "intro.step3"] as const).map((key, index) =>
     el("li", "flex gap-2 text-xs leading-snug", "", [el("span", "flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-500 text-[11px] font-black text-white", String(index + 1)), el("span", "", t(key))]),
   );
+  // 건너뛰기는 제목 오른쪽 위 — 상자가 길어 맨 아래 [알겠어요]는 휴대폰에서 "▶ 시작" 띠에 가려지므로 첫눈에 보이는 자리에
+  const skip = button(t("intro.skip"), onSkip, "shrink-0 rounded-lg bg-slate-200 px-2.5 py-1 text-xs font-bold hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600");
+  skip.dataset.introSkip = "true";
   const section = el("div", "mb-3 border-b border-slate-200 pb-3 dark:border-slate-700", "", [
-    el("p", "text-sm font-extrabold", t("intro.title")),
+    el("div", "flex items-start gap-2", "", [el("p", "flex-1 text-sm font-extrabold", t("intro.title")), skip]),
     el("ol", "mt-2 flex flex-col gap-1.5", "", steps),
     button(t("intro.try"), onTry, "mt-2.5 w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-bold text-white hover:bg-sky-500"),
   ]);
@@ -44,7 +47,7 @@ export function legendBox(onClose: () => void, onTry?: () => void): HTMLElement 
     ]),
   );
   const box = el("div", "panel-pop break-keep mt-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/70 sm:p-3", "", [
-    ...(onTry ? [introSection(onTry)] : []),
+    ...(onTry ? [introSection(onTry, onClose)] : []),
     el("p", "mb-1.5 text-sm font-extrabold", t("legend.title")),
     el("div", "flex flex-col gap-1", "", rows),
     button(t("legend.close"), onClose, "mt-2.5 w-full rounded-lg bg-slate-200 px-3 py-1.5 text-sm font-bold hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600"),
@@ -92,15 +95,18 @@ export function resetControl(slot: HTMLElement, onConfirm: () => void): HTMLElem
   return toggle;
 }
 
-/** "?" 버튼 + 범례 자리 — open이면 처음부터 열린 채로. 처음 방문(open)일 때만 맨 위에 30초 안내 + 바로 한 판(onTry) */
+/**
+ * "?" 버튼 + 범례 자리 — open(처음 방문)이면 처음부터 열린 채로.
+ * 열 때는 언제나 맨 위에 30초 안내 + 바로 한 판(onTry) — 한 번 닫아도 "?"로 다시 볼 수 있게 (FS-05)
+ */
 export function legendToggle(slot: HTMLElement, open: boolean, onTry?: () => void): HTMLElement {
   const toggle = button("?", () => show(!slot.hasChildNodes()), HEAD_BUTTON);
   toggle.setAttribute("aria-label", t("map.legend"));
   toggle.title = t("map.legend");
-  function show(next: boolean, intro = false): void {
-    slot.replaceChildren(...(next ? [legendBox(() => show(false), intro ? onTry : undefined)] : []));
+  function show(next: boolean): void {
+    slot.replaceChildren(...(next ? [legendBox(() => show(false), onTry)] : []));
     toggle.setAttribute("aria-expanded", String(next));
   }
-  show(open, open);
+  show(open);
   return toggle;
 }
