@@ -34,9 +34,9 @@
 
 | 항목 | 값 |
 |---|---|
-| 플레이 | https://mes-term-game.vercel.app — **v0.8.0까지 배포됨** (2026-12-05, 배포 JS가 로컬 빌드와 같은 것 확인, og.png·manifest·sw.js 200). **v0.8.1(휴대폰 길 찾기)은 로컬에만** — 준 "푸시" 전 |
+| 플레이 | https://mes-term-game.vercel.app — **v0.8.1까지 배포됨** (2026-12-06 `ed953cf`, 배포 번들 `index-OP0NK-3C.js` = 로컬 빌드, 건너뛰기·‹ 공장 지도로·오픈채팅 주소가 번들에 있음) |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
-| itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html`. **첫날 숫자(2026-12-06, 준 Analytics 화면)**: Views 4 · Browser Plays 4 · 7d Impressions 139 (= itch 목록·검색에 표지가 보인 횟수, 클릭 아님) — 준 본인 확인분 포함, 일주일 뒤 비교 기준 |
+| itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. **같은 날 v0.8.1(`ed953cf`, `assets/index-OP0NK-3C.js`)로 교체** — 임베드 `html-classic.itch.zone/html/21136179/`가 새 번들 제공(200), 화면에 [건너뛰기] 보임, 번들 안 오픈채팅 주소 확인. itch iframe에 sandbox 없음 → 오픈채팅 새 탭이 막히는 설정은 없음(실제로 눌러 보기는 준 휴대폰). 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html`. **첫날 숫자(2026-12-06, 준 Analytics 화면)**: Views 4 · Browser Plays 4 · 7d Impressions 139 (= itch 목록·검색에 표지가 보인 횟수, 클릭 아님) — 준 본인 확인분 포함, 일주일 뒤 비교 기준 |
 | 로컬 | `pnpm dev --port 5193 --strictPort --bypass-lock` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
 | 테스트 | **231개 통과** (파일 23개) · typecheck·validate·build 0 에러 |
 | 커밋 | 이 문서 갱신 직전까지 72개 (`836bf71`). 최신은 `git log --oneline -5` |
@@ -131,7 +131,8 @@ TERM DROP                         [🧪] [?] [↺] [📖 n/84]   ← 실습장(�
 5. 판매 경로 결정 (0-1장)
 6. **itch.io 휴대폰 확인** (공개는 2026-12-06 완료): https://jooladen.itch.io/term-drop 에서 한 판 끝까지. 높이 720이 화면보다 크면 편집 → Viewport 640으로
 7. **itch Analytics 비교** (2026-12-13 무렵): 첫날 Views 4 · Plays 4 · 7d Impressions 139 (1장 itch 줄)와 비교. 늘지 않으면 itch는 알리는 창구로만 두고 손 떼기 (준 2026-12-06 "일주일 보고 없으면 땡")
-8. v0.8.1 푸시 후 itch ZIP 다시 올리기 (4-2 5번) — 안 올리면 itch에선 연습장에 갇히는 옛 버전 그대로
+8. ~~v0.8.1 itch ZIP 다시 올리기~~ → 2026-12-06 완료 (1장 itch 줄)
+9. **오픈채팅 손님 테스트**: 가족·지인 휴대폰(다른 카카오 계정)으로 게임 → 만든 사람·문의 → 💬 → 메시지 한 줄 → 준 폰에 알림 오는지. 준 계정으로 누르면 방장 입장이라 손님 확인이 안 됨
 
 ### 4-2. 앨리가 바로 할 수 있는 것 (준 "진행" 필요)
 1. **정리(먼저 권장)**: `src/ui/map-screen.ts` 299 · `src/app.ts` 299 · `src/map-mode.ts` 295줄 (v0.8.1 기준) → 지도 머리줄(🧪 ? ↺ 📖 + 실력 줄)을 `src/ui/map-header.ts`로 분리. 다음 기능을 넣으면 300줄 기준을 넘음
