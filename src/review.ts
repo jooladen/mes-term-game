@@ -16,7 +16,18 @@ export function emptyReview(): ReviewDeck {
   return { items: [], recall: { asked: 0, correct: 0 } };
 }
 
-const dueAfter = (box: ReviewBox, now: number): number => now + REVIEW_INTERVAL_DAYS[box] * DAY_MS;
+/**
+ * 내 기기 날짜로 days일 뒤 0시 — "내일 복습"은 24시간 뒤가 아니라 내일이 되면 (Design gap-c 1장).
+ * 밤 10시에 틀린 카드도 다음 날 아침에 나온다. 서머타임이 있는 나라에서도 날짜로 계산
+ */
+export function dayStartAfter(now: number, days: number): number {
+  const date = new Date(now);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + days);
+  return date.getTime();
+}
+
+const dueAfter = (box: ReviewBox, now: number): number => dayStartAfter(now, REVIEW_INTERVAL_DAYS[box]);
 
 /** 틀린(힌트 본) 카드 → 1칸, 1일 뒤. 이미 상자에 있으면 1칸으로 되돌린다 */
 export function addMisses(deck: ReviewDeck, cardIds: readonly string[], now: number): ReviewDeck {

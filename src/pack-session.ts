@@ -23,6 +23,7 @@ const DEFAULT_PACK_ICON = "📦";
 export class PackSession {
   private selection: Selection;
   private current: PlayContent;
+  private bestCache: { key: string; value: number } | null = null;
 
   constructor(
     private readonly packs: readonly LoadedPack[],
@@ -90,8 +91,12 @@ export class PackSession {
     return false;
   }
 
+  /** 화면이 매 프레임 묻는다 — 팩·판별로 기억해 두고 저장할 때만 새로 읽는다 (Design gap-c 4장) */
   readBest(): number {
-    return Number(this.storage.get(STORAGE_KEYS.best(this.current.pack.id, this.current.stage))) || 0;
+    if (this.bestCache?.key !== this.titleKey) {
+      this.bestCache = { key: this.titleKey, value: Number(this.storage.get(STORAGE_KEYS.best(this.current.pack.id, this.current.stage))) || 0 };
+    }
+    return this.bestCache.value;
   }
 
   private readGrade(stage: number): Grade | null {
@@ -102,6 +107,7 @@ export class PackSession {
   recordResult(score: number, grade: Grade): void {
     const { pack, stage } = this.current;
     if (score > this.readBest()) this.storage.set(STORAGE_KEYS.best(pack.id, stage), String(score));
+    this.bestCache = null;
     if (isBetterGrade(grade, this.readGrade(stage))) this.storage.set(STORAGE_KEYS.grade(pack.id, stage), grade);
   }
 

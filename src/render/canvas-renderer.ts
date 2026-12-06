@@ -78,7 +78,8 @@ export class CanvasRenderer {
 
     const ctx = this.ctx;
     ctx.save();
-    this.drawBackground(palette, nowMs);
+    // "움직임 줄이기" 설정이면 배경 격자도 멈춤 (Design gap-c 4장)
+    this.drawBackground(palette, frame.motionScale < 1 ? 0 : nowMs);
     if (frame.attract) this.drawAttract(frame.attract, palette);
     ctx.translate(this.shakeOffset(state, frame.motionScale), 0);
     this.drawLanes(state, palette);

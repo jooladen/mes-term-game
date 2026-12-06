@@ -10,6 +10,7 @@ import {
   REVIEW_MAX,
   addMisses,
   applyReview,
+  dayStartAfter,
   dueItems,
   emptyReview,
   nextDue,
@@ -21,14 +22,25 @@ const T0 = Date.UTC(2026, 11, 5, 9);
 const TEMPLATES: NodePromptTemplates = { holds: "{label} 쥐는 것", needs: "{label} 필요", giver: "{item} 누가", next: "{label} 다음" };
 
 describe("복습 상자 (review.ts)", () => {
-  it("틀린 카드 → 1칸, 1일 뒤. 같은 카드가 또 틀리면 1칸으로 되돌림", () => {
+  it("틀린 카드 → 1칸, 내일 0시. 같은 카드가 또 틀리면 1칸으로 되돌림", () => {
     const deck = addMisses(emptyReview(), ["a", "b", "a"], T0);
     expect(deck.items).toEqual([
-      { cardId: "a", box: 1, due: T0 + DAY_MS },
-      { cardId: "b", box: 1, due: T0 + DAY_MS },
+      { cardId: "a", box: 1, due: dayStartAfter(T0, 1) },
+      { cardId: "b", box: 1, due: dayStartAfter(T0, 1) },
     ]);
     const promoted = { ...deck, items: deck.items.map((item) => (item.cardId === "a" ? { ...item, box: 2 as const, due: T0 + 9 * DAY_MS } : item)) };
-    expect(addMisses(promoted, ["a"], T0 + DAY_MS).items.find((item) => item.cardId === "a")).toEqual({ cardId: "a", box: 1, due: T0 + 2 * DAY_MS });
+    expect(addMisses(promoted, ["a"], T0 + DAY_MS).items.find((item) => item.cardId === "a")).toEqual({ cardId: "a", box: 1, due: dayStartAfter(T0 + DAY_MS, 1) });
+  });
+
+  // Design gap-c 1장 (GC-01)
+  it("\"내일\"은 24시간 뒤가 아니라 내일 0시 — 밤 10시에 틀려도 다음 날 아침에 나온다", () => {
+    const night = new Date(2026, 11, 5, 22, 0).getTime();
+    const nextMorning = new Date(2026, 11, 6, 8, 0).getTime();
+    const deck = addMisses(emptyReview(), ["a"], night);
+    expect(deck.items[0]?.due).toBe(new Date(2026, 11, 6).getTime());
+    expect(dueItems(deck, nextMorning).map((item) => item.cardId)).toEqual(["a"]);
+    expect(nextDue(deck, night)).toEqual({ days: 1, count: 1 });
+    expect(dayStartAfter(new Date(2026, 11, 31, 23, 59).getTime(), 1)).toBe(new Date(2027, 0, 1).getTime());
   });
 
   it("오늘 카드는 날짜가 된 것만, 오래 기다린 것부터", () => {
@@ -43,9 +55,9 @@ describe("복습 상자 (review.ts)", () => {
     const day1 = T0 + DAY_MS;
     deck = applyReview(deck, { asked: ["a", "b", "c"], failed: ["b"], passed: ["a"] }, day1);
     expect(deck.items).toEqual([
-      { cardId: "a", box: 2, due: day1 + 3 * DAY_MS },
-      { cardId: "b", box: 1, due: day1 + DAY_MS },
-      { cardId: "c", box: 1, due: T0 + DAY_MS },
+      { cardId: "a", box: 2, due: dayStartAfter(day1, 3) },
+      { cardId: "b", box: 1, due: dayStartAfter(day1, 1) },
+      { cardId: "c", box: 1, due: dayStartAfter(T0, 1) },
     ]);
     deck = applyReview(deck, { asked: ["a"], failed: [], passed: ["a"] }, day1 + 3 * DAY_MS);
     expect(deck.items.map((item) => item.cardId)).toEqual(["b", "c"]);

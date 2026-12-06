@@ -1,6 +1,6 @@
 import { buildAuthoredQuestion } from "./core/authored";
 import { labEntry } from "./core/lab-link";
-import { DailyTracker } from "./daily";
+import { DailyTracker, dateKey } from "./daily";
 import { skillStats } from "./map-skill";
 import { MAX_NODE_QUESTIONS, buildNodeQuestions } from "./core/node-questions";
 import { pickDistinct } from "./core/rng";
@@ -57,7 +57,7 @@ export class MapMode {
   private constructor(
     readonly loaded: MapPack,
     private readonly storage: StoragePort,
-    now: () => number,
+    private readonly now: () => number,
   ) {
     this.cards = buildCards(loaded);
     this.progress = parseProgress(storage.get(PROGRESS_KEY(loaded.pack.id)));
@@ -115,9 +115,9 @@ export class MapMode {
     this.save({ ...this.progress, stars: {}, solved: [] });
   }
 
-  /** 지도 화면을 다시 그릴지 판단하는 열쇠 */
+  /** 지도 화면을 다시 그릴지 판단하는 열쇠 — 저장할 때 + 날이 바뀔 때 (켜 둔 채 자정을 넘기면 오늘의 칸·복습 수를 새로, Design gap-c 1장) */
   get viewKey(): string {
-    return String(this.version);
+    return `${this.version}:${dateKey(this.now())}`;
   }
 
   private save(next: MapProgress): void {

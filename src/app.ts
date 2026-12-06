@@ -229,6 +229,7 @@ export class GameApp {
 
   private checkViewport(): void {
     this.tooSmall = window.innerWidth < MIN_VIEWPORT.width || window.innerHeight < MIN_VIEWPORT.height;
+    this.renderer.resize(); // 확대 배율이 바뀌면 그림판 해상도도 다시 — 글자가 흐려지지 않게 (Design gap-c 4장)
     if (this.tooSmall) this.send({ type: "pause", reason: "user" });
   }
 
@@ -237,7 +238,7 @@ export class GameApp {
     if (!action || isTyping(event.target)) return;
     event.preventDefault();
     if (this.tooSmall) return;
-    if ("ui" in action) return this.handleUi(action.ui);
+    if ("ui" in action) return void (!event.repeat && this.handleUi(action.ui)); // 꾹 눌러도 한 번 (Design gap-c 4장)
     if (this.phase === "start") return void (this.session.titleCommand(action.command) && this.applySelection());
     if (event.repeat && NO_REPEAT_COMMANDS.has(action.command.type)) return;
     this.send(action.command);
@@ -276,7 +277,7 @@ export class GameApp {
     }
     const idle = this.phase === "start" || this.phase === "map";
     this.effects = updateEffects(this.effects, dt);
-    if (idle) this.attract = updateAttract(this.attract, dt, this.session.content.attractLabels, Math.random);
+    if (idle && this.motionScale === 1) this.attract = updateAttract(this.attract, dt, this.session.content.attractLabels, Math.random); // 움직임 줄이기면 제자리
     this.sound.updateBgm(this.phase === "playing" && MUSIC_STATUSES.has(this.state.status), this.state.speedMultiplier);
     this.renderer.render({ state: this.state, theme: this.theme, effects: this.effects, motionScale: this.motionScale, nowMs: now, ...(idle ? { attract: this.attract } : {}) });
     const { sfx, bgm } = this.sound.enabled;

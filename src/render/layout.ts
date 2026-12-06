@@ -41,15 +41,13 @@ function expand(rect: Rect, by: number): Rect {
 
 /**
  * 클릭 판정 (Design 6.2)
+ * - 하단 라벨 영역 → 해당 칸 선택 (먼저 본다: 착지 직전 블록의 여유 범위가 라벨 위로 넘어와도 답이 카드로 바뀌지 않게, Design gap-c 2장)
  * - 블록(여유 범위 포함) → 카드
- * - 하단 라벨 영역 → 해당 칸 선택
  * - 그 외 낙하 영역 → 무시 (카드를 누르려다 빗나간 클릭이 오답이 되지 않게)
  */
 export function hitTest(state: GameState, px: number, py: number): HitResult {
   if (px < 0 || py < 0 || px > CANVAS.width || py > CANVAS.height) return null;
+  if (py >= FIELD_HEIGHT) return { kind: "lane", lane: Math.min(LANE_COUNT - 1, Math.floor(px / LANE_WIDTH)) };
   const block = blockRect(state);
-  if (block && inside(expand(block, BLOCK_HIT_SLOP), px, py)) return { kind: "card" };
-  if (py < FIELD_HEIGHT) return null;
-  const lane = Math.min(LANE_COUNT - 1, Math.floor(px / LANE_WIDTH));
-  return { kind: "lane", lane };
+  return block && inside(expand(block, BLOCK_HIT_SLOP), px, py) ? { kind: "card" } : null;
 }
