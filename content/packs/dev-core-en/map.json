@@ -109,7 +109,7 @@
           "note": "An MES batch job (scheduler) periodically (e.g., daily) pulls ERP master data from IS into MES tables — as assumed in this app (method and timing vary by company)"
         }
       ],
-      "next": "S3 Material Issue (BOM) · Equip Check · Assign Workers (ROUTING · WORKER) · S4 Chaksu (ROUTING)",
+      "next": "S3 prep trio (BOM·ROUTING·WORKER) · S4 Chaksu (ROUTING)",
       "can": "No button — only expands the tables (not a gate)",
       "source": "mes-plus2 index.html S1 card · 07-fourteen-buttons ① reset",
       "questionIds": [
@@ -306,7 +306,7 @@
       "label": "S4 Chaksu",
       "icon": "🔥",
       "system": "MES",
-      "holds": "PROD_LOT + LOT_INPUT + line stock − + WORK_ORDER RUNNING + first equipment RUNNING",
+      "holds": "PROD_LOT + LOT_INPUT + line stock − + WORK_ORDER·equip RUNNING",
       "needs": [
         {
           "item": "MAT_ISSUE (issue record)",

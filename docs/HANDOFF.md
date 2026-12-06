@@ -38,7 +38,7 @@
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
 | itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. **같은 날 v0.8.1(`ed953cf`, `assets/index-OP0NK-3C.js`)로 교체** — 임베드 `html-classic.itch.zone/html/21136179/`가 새 번들 제공(200), 화면에 [건너뛰기] 보임, 번들 안 오픈채팅 주소 확인. itch iframe에 sandbox 없음 → 오픈채팅 새 탭이 막히는 설정은 없음(실제로 눌러 보기는 준 휴대폰). 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html`. **첫날 숫자(2026-12-06, 준 Analytics 화면)**: Views 4 · Browser Plays 4 · 7d Impressions 139 (= itch 목록·검색에 표지가 보인 횟수, 클릭 아님) — 준 본인 확인분 포함, 일주일 뒤 비교 기준 |
 | 로컬 | `pnpm dev --port 5193 --strictPort --bypass-lock` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
-| 테스트 | **249개 통과** (파일 25개) · typecheck·validate·build 0 에러 |
+| 테스트 | **248개 통과** (파일 25개) · typecheck·validate·build 0 에러 |
 | 커밋 | 이 문서 갱신 직전까지 72개 (`836bf71`). 최신은 `git log --oneline -5` |
 | 팩 | 한국어 `dev-core`(연습장 1~4판 + **공장 지도: 칸 11 · 바퀴 2(7칸/10칸) · 사건 4**) · `mes-basic`(용어 30) / 영어 `dev-core-en` · `mes-basic-en` (같은 구조) |
 | 도감 | 카드 84장 |
@@ -73,7 +73,7 @@
 | v0.8.0-7 | 화면 문구 170개 품질 테스트 | `polish` |
 | v0.8.1 | 처음 안내 [건너뛰기] + "?"로 다시 보기 (FS-04·05) / 연습장 [‹ 공장 지도로] + 지도 아래 링크 누르는 자리 32px + 만든 사람 상자가 보이게 굴림 (NT-01~03) | `first-steps` · `nav-touch` |
 | v0.8.2 | **빠진 것 점검**(`gap-hunt`) → 묶음 A 9개: 입력칸 키 가로채기 · 화면 높이 맞춤 · 일시정지 [그만하고 나가기] · 한글 입력 상태 키 · 떠나면 음악 멈춤 · 답 표시 중 일시정지 · 가로 안내 · blur 일시정지 · 다시 할 때 3-2-1(숫자는 블록 반대쪽) | `gap-hunt` · `play-guard` |
-| v0.8.2-B | 답 칸 글자 잘림 없앰: 14px 3줄 · 12px 4줄 · 11px 5줄(번호 밑으로) + 잘림 0 테스트(브라우저에서 잰 글꼴 폭 표 `tests/fixtures/pretendard-600-widths.json`). 영어 2개 문구는 준 선택 대기 | `label-fit` |
+| v0.8.2-B | 답 칸 글자 잘림 없앰: 14px 3줄 · 12px 4줄 · 11px 5줄(번호 밑으로) + 잘림 0 테스트(브라우저에서 잰 글꼴 폭 표 `tests/fixtures/pretendard-600-widths.json`). 한국어 9 → 0 · 영어 14 → 0 (영어 2개 문구는 준이 A안 선택: S4 holds "…WORK_ORDER·equip RUNNING", S1 next "S3 prep trio (BOM·ROUTING·WORKER) · S4 Chaksu (ROUTING)") | `label-fit` |
 
 ## 2. 지금 화면 (지도 기준, 위에서 아래로)
 

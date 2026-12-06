@@ -15,10 +15,10 @@
 ## 3. 범위
 - [x] LF-01 답 칸 줄 수·줄 간격·세로 위치
 - [x] LF-02 한국어 1개 문구 정리 (`dev-core` S4 착수 holds)
-- [ ] LF-03 영어 2개 문구 — 준 선택 대기 (테스트에 "준 확인 대기"로 이름을 박아 둠, 고르면 목록에서 지움)
+- [x] LF-03 영어 2개 문구 — 준 선택(2026-12-06, 둘 다 A안): S4 holds "… + WORK_ORDER·equip RUNNING" · S1 next "S3 prep trio (BOM·ROUTING·WORKER) · S4 Chaksu (ROUTING)"
 - [x] LF-04 잘림 0 테스트 (글꼴 폭 표는 브라우저에서 한 번 재서 저장)
 
 ## 4. 성공 기준
-- [x] 한국어 잘림 0, 영어는 준 확인 대기 2개 외 0
+- [x] 한국어 잘림 0, 영어 잘림 0
 - [x] 휴대폰 390·PC에서 5줄 칸이 번호·칸 테두리와 안 겹침 (화면 확인)
 - [x] typecheck · test · validate · build 0 에러

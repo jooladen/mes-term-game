@@ -40,12 +40,6 @@ const ctx = fakeContext();
 const fit = (text: string) => fitText(ctx, text, LABEL_TEXT_WIDTH, labelMaxLines, labelFont, LABEL_FONT_SIZES);
 const isCut = (text: string): boolean => fit(text).lines.some((line) => line.endsWith("…"));
 
-/** 영어 문구 2개는 준이 줄일 말을 고르는 중 (Plan label-fit LF-03) — 고르면 여기서 지운다 */
-const WAITING_FOR_JUN = new Set([
-  "PROD_LOT + LOT_INPUT + line stock − + WORK_ORDER RUNNING + first equipment RUNNING",
-  "S3 Material Issue (BOM) · Equip Check · Assign Workers (ROUTING · WORKER) · S4 Chaksu (ROUTING)",
-]);
-
 function mapChoices(lang: "ko" | "en"): Set<string> {
   setLanguage(lang);
   const packs = realPacks().filter((pack) => (pack.pack.lang ?? "ko") === lang);
@@ -85,7 +79,7 @@ describe("LF-04 답 칸 글자 잘림 0", () => {
     it(`${lang}: 지도 판(칸·사건) 보기가 모두 칸 안에`, () => {
       const choices = mapChoices(lang);
       expect(choices.size).toBeGreaterThan(100);
-      expect([...choices].filter((choice) => isCut(choice) && !WAITING_FOR_JUN.has(choice))).toEqual([]);
+      expect([...choices].filter(isCut)).toEqual([]);
     });
 
     it(`${lang}: 연습장 보기가 모두 칸 안에, 아이콘 있는 분류는 3줄까지`, () => {
@@ -95,10 +89,6 @@ describe("LF-04 답 칸 글자 잘림 0", () => {
       expect([...withIcon].filter((choice) => fit(choice).lines.length > 3)).toEqual([]);
     });
   }
-
-  it("준 확인 대기 문구가 아직 실제로 잘리는지 (정리되면 이 목록을 비울 것)", () => {
-    for (const text of WAITING_FOR_JUN) expect(isCut(text)).toBe(true);
-  });
 
   it("크기별 줄 수: 14px 3줄 · 12px 4줄 · 11px 5줄", () => {
     expect(LABEL_FONT_SIZES.map(labelMaxLines)).toEqual([3, 4, 5]);
