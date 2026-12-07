@@ -36,7 +36,7 @@ function chainLine(node: ButtonCard, prefix: string): HTMLElement {
 /** 실습장 링크 — 시뮬레이터의 그 단계로 (새 탭, Design simulator-link 4장) */
 function labLink(url: string | null, label: string): HTMLElement[] {
   if (!url) return [];
-  const link = el("a", "mt-3 block rounded-lg bg-emerald-100 px-3 py-2 text-center text-sm font-bold text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-200", t("card.lab", { step: label.split(" ")[0] ?? "" }));
+  const link = el("a", "mt-3 block rounded-lg bg-emerald-100 px-3 py-2 text-center text-sm font-bold text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-200 dark:hover:bg-emerald-900/70", t("card.lab", { step: label.split(" ")[0] ?? "" }));
   link.href = url;
   link.target = "_blank";
   link.rel = "noopener";

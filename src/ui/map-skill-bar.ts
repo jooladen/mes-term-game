@@ -68,7 +68,7 @@ function certificateBox(stats: SkillStats, onClose: () => void): HTMLElement {
 /** 📅 오늘의 칸 줄 — 누르면 그 칸 판 시작. 오늘 했으면 ✅ (Design fun-pack 1장) */
 function dailyLine(daily: MapDailyView, onPlay: (nodeId: string) => void): HTMLElement {
   const text = daily.doneToday ? t("daily.done", { label: daily.label, streak: daily.streak }) : t("daily.todo", { label: daily.label, streak: daily.streak + 1 });
-  const line = button(text, () => onPlay(daily.nodeId), `mt-1.5 w-full rounded-lg px-2 py-1.5 text-left text-xs font-bold ${daily.doneToday ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-orange-50 text-orange-800 hover:bg-orange-100 dark:bg-orange-950/40 dark:text-orange-300"}`);
+  const line = button(text, () => onPlay(daily.nodeId), `mt-1.5 w-full rounded-lg px-2 py-1.5 text-left text-xs font-bold ${daily.doneToday ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-orange-50 text-orange-800 hover:bg-orange-100 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-900/50"}`);
   line.dataset.daily = "true";
   return line;
 }
@@ -76,7 +76,7 @@ function dailyLine(daily: MapDailyView, onPlay: (nodeId: string) => void): HTMLE
 /** 지도 머리 아래: 버튼·카드·사건·별 + [🎓 수료증], 그 아래 📅 오늘의 칸 (Design skill-cert 2장, fun-pack 1장) */
 export function skillBar(stats: SkillStats, slot: HTMLElement, daily: MapDailyView | null, onPlay: (nodeId: string) => void): HTMLElement {
   const toggle = button(t("skill.cert"), () => (slot.hasChildNodes() ? slot.replaceChildren() : slot.replaceChildren(certificateBox(stats, () => slot.replaceChildren()))),
-    `shrink-0 rounded-lg px-2 py-1 text-xs font-bold ${stats.complete ? "bg-violet-600 text-white hover:bg-violet-500" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400"}`);
+    `shrink-0 rounded-lg px-2 py-1 text-xs font-bold ${stats.complete ? "bg-violet-600 text-white hover:bg-violet-500" : "bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"}`);
   toggle.dataset.certToggle = "true";
   const bar = el("div", "mt-2 flex items-center justify-between gap-2", "", [
     el("span", "text-[11px] font-bold leading-snug text-slate-500 tabular-nums dark:text-slate-400", statsLine(stats, formatStat)),

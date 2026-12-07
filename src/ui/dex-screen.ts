@@ -22,7 +22,7 @@ function group({ titleKey, items, noteKey }: DexGroup, handlers: DexHandlers): H
       items.map((item) =>
         item.collected
           ? button(item.label, () => handlers.onOpen(item.id),
-              "rounded-md bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-200 dark:bg-sky-900/50 dark:text-sky-100")
+              "rounded-md bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-200 dark:bg-sky-900/50 dark:text-sky-100 dark:hover:bg-sky-900/80")
           : el("span", "rounded-md bg-slate-200 px-2 py-1 text-xs text-slate-400 dark:bg-slate-800", LOCKED),
       ),
     ),
