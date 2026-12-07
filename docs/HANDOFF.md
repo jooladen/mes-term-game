@@ -34,11 +34,11 @@
 
 | 항목 | 값 |
 |---|---|
-| 플레이 | https://mes-term-game.vercel.app — **v0.8.1까지 배포됨** (2026-12-06 `ed953cf`, 배포 번들 `index-OP0NK-3C.js` = 로컬 빌드, 건너뛰기·‹ 공장 지도로·오픈채팅 주소가 번들에 있음) |
+| 플레이 | https://mes-term-game.vercel.app — **v0.8.2(묶음 A·B·C)까지 배포됨** (2026-12-08 `54cb2b3`, 배포 번들 `index-Cmig_DlB.js` = 로컬 빌드, "그만하고 나가기"·"세로로 돌려"·`ignoreVary`·높이 맞춤 클래스가 배포본에 있음). 다크 hover 고침은 아직 로컬 |
 | 저장소 | https://github.com/jooladen/mes-term-game (공개, `main` push = Vercel 자동 배포) |
 | itch.io | https://jooladen.itch.io/term-drop — **공개(Public, 검색 노출, 2026-12-06 준 전환)**. 로그인 없이 페이지·게임 index·JS·실습장 200 확인. 2026-12-06 v0.8.0 빌드(`assets/index-DL3bLMkS.js`) ZIP 업로드, 페이지 안에서 한 판 진행·답 클릭 확인. **같은 날 v0.8.1(`ed953cf`, `assets/index-OP0NK-3C.js`)로 교체** — 임베드 `html-classic.itch.zone/html/21136179/`가 새 번들 제공(200), 화면에 [건너뛰기] 보임, 번들 안 오픈채팅 주소 확인. itch iframe에 sandbox 없음 → 오픈채팅 새 탭이 막히는 설정은 없음(실제로 눌러 보기는 준 휴대폰). 설정: 제목 "TERM DROP — MES 용어 게임 / MES Terms Game" · HTML · In development · No payments · Educational · 태그 quiz·learning·korean·vocabulary·manufacturing · AI 공개 Yes(Code·Text & Dialog) · 960×720 · Mobile friendly·전체 화면·스크롤·자동 시작 · Comments. 표지 = `scripts/itch-cover.html`. **첫날 숫자(2026-12-06, 준 Analytics 화면)**: Views 4 · Browser Plays 4 · 7d Impressions 139 (= itch 목록·검색에 표지가 보인 횟수, 클릭 아님) — 준 본인 확인분 포함, 일주일 뒤 비교 기준 |
 | 로컬 | `pnpm dev --port 5193 --strictPort --bypass-lock` → http://localhost:5193 (첫 화면 = 공장 지도, `/lab/` = 실습장) |
-| 테스트 | **254개 통과** (파일 26개) · typecheck·validate·build 0 에러 |
+| 테스트 | **256개 통과** (파일 27개) · typecheck·validate·build 0 에러 |
 | 커밋 | 이 문서 갱신 직전까지 72개 (`836bf71`). 최신은 `git log --oneline -5` |
 | 팩 | 한국어 `dev-core`(연습장 1~4판 + **공장 지도: 칸 11 · 바퀴 2(7칸/10칸) · 사건 4**) · `mes-basic`(용어 30) / 영어 `dev-core-en` · `mes-basic-en` (같은 구조) |
 | 도감 | 카드 84장 |
@@ -75,6 +75,7 @@
 | v0.8.2 | **빠진 것 점검**(`gap-hunt`) → 묶음 A 9개: 입력칸 키 가로채기 · 화면 높이 맞춤 · 일시정지 [그만하고 나가기] · 한글 입력 상태 키 · 떠나면 음악 멈춤 · 답 표시 중 일시정지 · 가로 안내 · blur 일시정지 · 다시 할 때 3-2-1(숫자는 블록 반대쪽) | `gap-hunt` · `play-guard` |
 | v0.8.2-C | 복습 "내일" = 내일 0시 · 날 바뀌면 지도 새로 · 답 칸 누르면 언제나 답(블록 판정 여유가 답 칸 침범하던 것) · 첫 방문 뒤 오프라인(페이지가 받은 파일을 캐시에 + `sw.js` `ignoreVary`) · 배율 변경 선명 · 키 꾹 = 한 번 · 움직임 줄이기 존중 · 최고 점수 기억 | `gap-c` |
 | v0.8.2-B | 답 칸 글자 잘림 없앰: 14px 3줄 · 12px 4줄 · 11px 5줄(번호 밑으로) + 잘림 0 테스트(브라우저에서 잰 글꼴 폭 표 `tests/fixtures/pretendard-600-widths.json`). 한국어 9 → 0 · 영어 14 → 0 (영어 2개 문구는 준이 A안 선택: S4 holds "…WORK_ORDER·equip RUNNING", S1 next "S3 prep trio (BOM·ROUTING·WORKER) · S4 Chaksu (ROUTING)") | `label-fit` |
+| v0.8.2+ | 다크 모드에서 마우스 올리면 배경이 흰색이 되던 버튼 4곳(📅 오늘의 칸 · 🎓 수료증 · 카드 실습장 링크 · 도감 칸)에 다크 hover 색 + 지킴이 테스트 (준 발견, 한 줄 고침이라 Plan 없이 9장 함정에 기록) | `tests/dark-hover.test.ts` |
 
 ## 2. 지금 화면 (지도 기준, 위에서 아래로)
 
@@ -261,6 +262,7 @@ Plan 문서 → (Design) → 구현 → 테스트 → **Playwright로 화면 확
 | 첫 방문 파일을 캐시에 담았는데도 오프라인에서 JS·CSS가 안 열림 — 서버의 `Vary: Origin` + 게임의 `crossorigin` 요청 때문에 캐시 사본과 다른 요청으로 판정 (v0.8.2) | `sw.js` 캐시 찾기는 `ignoreVary: true`. 오프라인 확인은 **배포 빌드(`pnpm preview --bypass-lock`) + Playwright `context.setOffline(true)`** |
 | Playwright `waitForFunction`에 async 함수를 주면 Promise가 바로 "참"이라 기다리지 않음 (v0.8.2, 확인 중) | 비동기 조건은 `page.evaluate` 안에서 직접 반복해 기다림 |
 | 답 칸 문구는 잘림 검사가 없어 핵심 내용이 "…"로 잘려도 몰랐음 (블록 문구만 검사) — 테스트(node)엔 글자 폭을 잴 canvas가 없음 (v0.8.2) | 브라우저에서 글꼴 폭을 한 번 재서 표로 저장 → 가짜 ctx로 검사. 문구를 바꾸면 `tests/label-fit`이 잡음 |
+| 다크 배경(`dark:bg-…`)은 줬는데 hover는 밝은 모드 것(`hover:bg-orange-100`)뿐 → 다크에서 마우스를 올리면 배경이 거의 흰색 + 글자는 밝은 색 그대로 = 역상처럼 보임. 4곳에 있었고 준이 PC에서 발견 (터치·밝은 모드에선 안 보임) | 다크 배경을 따로 주면 `dark:hover:bg-…`도 같이. `tests/dark-hover`가 문자열 단위로 잡음 |
 
 ## 10. 참고 자료 위치
 
