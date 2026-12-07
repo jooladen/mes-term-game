@@ -65,10 +65,11 @@ function certificateBox(stats: SkillStats, onClose: () => void): HTMLElement {
   return box;
 }
 
-/** 📅 오늘의 칸 줄 — 누르면 그 칸 판 시작. 오늘 했으면 ✅ (Design fun-pack 1장) */
+/** 📅 오늘의 칸 줄 — 누르면 그 칸 판 시작. 오늘 했으면 ✅ (Design fun-pack 1장).
+ *  마우스를 올려도 색이 안 바뀐다 — 준 2026-12-08 "아무 변화도 없어야지, 공장 지도·1바퀴 글처럼" */
 function dailyLine(daily: MapDailyView, onPlay: (nodeId: string) => void): HTMLElement {
   const text = daily.doneToday ? t("daily.done", { label: daily.label, streak: daily.streak }) : t("daily.todo", { label: daily.label, streak: daily.streak + 1 });
-  const line = button(text, () => onPlay(daily.nodeId), `mt-1.5 w-full rounded-lg px-2 py-1.5 text-left text-xs font-bold ${daily.doneToday ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-orange-50 text-orange-800 hover:bg-orange-100 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-900/50"}`);
+  const line = button(text, () => onPlay(daily.nodeId), `mt-1.5 w-full rounded-lg px-2 py-1.5 text-left text-xs font-bold ${daily.doneToday ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300"}`);
   line.dataset.daily = "true";
   return line;
 }
